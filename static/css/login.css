@@ -30,7 +30,6 @@ body.srms-login-body {
   background-size: cover;
   background-position: center bottom;
   background-repeat: no-repeat;
-  background-attachment: fixed;
   position: relative;
   overflow-x: hidden;
   display: flex;
@@ -207,14 +206,14 @@ body.srms-login-body {
     inset 0 1px 1px rgba(255, 255, 255, 0.35);
 }
 
-@supports (backdrop-filter: blur(16px)) {
+@supports (backdrop-filter: blur(12px)) {
   .srms-glass-card {
     background: linear-gradient(
       165deg,
-      rgba(37, 46, 114, 0.56) 0%,
-      rgba(22, 28, 78, 0.68) 100%
+      rgba(37, 46, 114, 0.62) 0%,
+      rgba(22, 28, 78, 0.74) 100%
     );
-    backdrop-filter: blur(20px) saturate(140%);
+    backdrop-filter: blur(12px);
   }
 }
 

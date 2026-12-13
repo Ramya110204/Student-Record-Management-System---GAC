@@ -1,16 +1,21 @@
 """Template context processor exposing role-aware navigation and institution metadata."""
 
 from django.conf import settings
+from django.core.cache import cache
 
 from apps.accounts.models import SystemSetting, User
 
 
 def srms_context(request):
     """Inject role flags, institution info, and permission shortcuts into templates."""
-    try:
-        sys_settings = SystemSetting.objects.first()
-    except Exception:
-        sys_settings = None
+    sys_settings = cache.get("srms_system_setting")
+    if sys_settings is None:
+        try:
+            sys_settings = SystemSetting.objects.first()
+            if sys_settings is not None:
+                cache.set("srms_system_setting", sys_settings, timeout=300)
+        except Exception:
+            sys_settings = None
 
     institution_name = (
         sys_settings.institution_name

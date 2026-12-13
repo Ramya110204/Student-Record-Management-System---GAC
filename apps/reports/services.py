@@ -46,15 +46,23 @@ def get_dashboard_analytics(user) -> dict:
                 subject_id__in=auth_curricula.values("subject_id")
             )
 
+    student_agg = students_qs.aggregate(
+        total_students=Count("id"),
+        total_ug_students=Count("id", filter=Q(academic_level=Programme.AcademicLevel.UG)),
+        total_pg_students=Count("id", filter=Q(academic_level=Programme.AcademicLevel.PG)),
+        active_students=Count("id", filter=Q(student_status=Student.StudentStatus.ACTIVE)),
+        graduated_students=Count("id", filter=Q(student_status=Student.StudentStatus.GRADUATED)),
+    )
+
     cards = {
-        "total_students": students_qs.count(),
-        "total_ug_students": students_qs.filter(academic_level=Programme.AcademicLevel.UG).count(),
-        "total_pg_students": students_qs.filter(academic_level=Programme.AcademicLevel.PG).count(),
+        "total_students": student_agg["total_students"] or 0,
+        "total_ug_students": student_agg["total_ug_students"] or 0,
+        "total_pg_students": student_agg["total_pg_students"] or 0,
         "total_departments": dept_qs.count(),
         "total_programmes": prog_qs.count(),
         "total_faculty": faculty_qs.count(),
-        "active_students": students_qs.filter(student_status=Student.StudentStatus.ACTIVE).count(),
-        "graduated_students": students_qs.filter(student_status=Student.StudentStatus.GRADUATED).count(),
+        "active_students": student_agg["active_students"] or 0,
+        "graduated_students": student_agg["graduated_students"] or 0,
     }
 
     # 1. Department-wise student distribution

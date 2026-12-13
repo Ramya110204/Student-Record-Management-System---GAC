@@ -15,6 +15,8 @@ document.addEventListener("DOMContentLoaded", () => {
 
   const loginForm = document.getElementById("srmsLoginForm");
   const loginBtn = document.getElementById("srmsLoginSubmitBtn");
+  const defaultBtnHtml = loginBtn ? loginBtn.innerHTML : "";
+
   if (loginForm && loginBtn) {
     loginForm.addEventListener("submit", () => {
       if (!loginBtn.disabled) {
@@ -22,6 +24,11 @@ document.addEventListener("DOMContentLoaded", () => {
         loginBtn.innerHTML =
           '<span class="spinner-border spinner-border-sm me-2" role="status" aria-hidden="true"></span>Signing in...';
       }
+    });
+
+    window.addEventListener("pageshow", () => {
+      loginBtn.disabled = false;
+      loginBtn.innerHTML = defaultBtnHtml;
     });
   }
 });
