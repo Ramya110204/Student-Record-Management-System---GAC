@@ -1,0 +1,200 @@
+{% extends "base.html" %}
+{% block title %}Students{% endblock %}
+{% block page_heading %}Student Records{% endblock %}
+
+{% block content %}
+<nav aria-label="breadcrumb" class="mb-3">
+  <ol class="breadcrumb small mb-0">
+    <li class="breadcrumb-item"><a href="{% url 'reports:dashboard' %}" class="text-decoration-none">Dashboard</a></li>
+    <li class="breadcrumb-item active" aria-current="page">Students</li>
+  </ol>
+</nav>
+
+<div class="srms-card p-4">
+  <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3">
+    <div class="d-flex align-items-center gap-2">
+      <h2 class="h6 fw-bold mb-0">Student Directory</h2>
+      <span class="badge bg-primary-subtle text-primary-emphasis">{{ total_count }} student{{ total_count|pluralize }}</span>
+    </div>
+    <div class="d-flex gap-2">
+      {% if active_filters %}
+        <a href="{% url 'students:list' %}" class="btn btn-sm btn-outline-secondary">
+          <i class="bi bi-x-circle me-1"></i> Clear Filters
+        </a>
+      {% endif %}
+      {% if nav_flags.can_manage_students %}
+        <a href="{% url 'students:create' %}" class="btn btn-sm btn-accent">
+          <i class="bi bi-person-plus me-1"></i> Add Student
+        </a>
+      {% endif %}
+    </div>
+  </div>
+
+  <search class="mb-3 d-block">
+    <form method="get" class="row g-2 align-items-end">
+      <input type="hidden" name="sort" value="{{ sort.field }}">
+      <input type="hidden" name="dir" value="{{ sort.dir }}">
+      <div class="col-md-3">
+        <label for="stuQ" class="form-label small text-muted mb-1">Search</label>
+        <input id="stuQ" type="search" name="q" value="{{ filters.q }}" class="form-control form-control-sm" placeholder="Name, reg no, email, mobile...">
+      </div>
+      <div class="col-md-2">
+        <label for="stuDept" class="form-label small text-muted mb-1">Department</label>
+        <select id="stuDept" name="department" class="form-select form-select-sm">
+          <option value="">All Departments</option>
+          {% for d in departments %}
+            <option value="{{ d.pk }}" {% if filters.department == d.pk|stringformat:"s" %}selected{% endif %}>{{ d.display_short_name }}</option>
+          {% endfor %}
+        </select>
+      </div>
+      <div class="col-md-2">
+        <label for="stuProg" class="form-label small text-muted mb-1">Programme</label>
+        <select id="stuProg" name="programme" class="form-select form-select-sm">
+          <option value="">All Programmes</option>
+          {% for p in programmes %}
+            <option value="{{ p.pk }}" {% if filters.programme == p.pk|stringformat:"s" %}selected{% endif %}>{{ p.name }}</option>
+          {% endfor %}
+        </select>
+      </div>
+      <div class="col-md-1">
+        <label for="stuLevel" class="form-label small text-muted mb-1">Level</label>
+        <select id="stuLevel" name="academic_level" class="form-select form-select-sm">
+          <option value="">All</option>
+          {% for val, label in level_choices %}
+            <option value="{{ val }}" {% if filters.academic_level == val %}selected{% endif %}>{{ val }}</option>
+          {% endfor %}
+        </select>
+      </div>
+      <div class="col-md-1">
+        <label for="stuSem" class="form-label small text-muted mb-1">Sem</label>
+        <input id="stuSem" type="number" name="semester" value="{{ filters.semester }}" min="1" max="12" class="form-control form-control-sm" placeholder="All">
+      </div>
+      <div class="col-md-1">
+        <label for="stuYear" class="form-label small text-muted mb-1">Year</label>
+        <select id="stuYear" name="academic_year" class="form-select form-select-sm">
+          <option value="">All</option>
+          {% for y in academic_years %}
+            <option value="{{ y.pk }}" {% if filters.academic_year == y.pk|stringformat:"s" %}selected{% endif %}>{{ y.name }}</option>
+          {% endfor %}
+        </select>
+      </div>
+      <div class="col-md-1">
+        <label for="stuStatus" class="form-label small text-muted mb-1">Status</label>
+        <select id="stuStatus" name="status" class="form-select form-select-sm">
+          <option value="">All</option>
+          {% for val, label in status_choices %}
+            <option value="{{ val }}" {% if filters.status == val %}selected{% endif %}>{{ label }}</option>
+          {% endfor %}
+        </select>
+      </div>
+      <div class="col-md-1 d-flex gap-1">
+        <button type="submit" class="btn btn-sm btn-navy w-100">Filter</button>
+      </div>
+    </form>
+  </search>
+
+  {% if active_filters %}
+  <div class="d-flex flex-wrap align-items-center gap-2 mb-3">
+    <span class="small text-muted fw-medium">Active filters:</span>
+    {% for f in active_filters %}
+      <a href="{{ f.remove_url }}" class="badge rounded-pill bg-light text-dark border text-decoration-none d-inline-flex align-items-center gap-1 py-1 px-2" title="Remove filter">
+        <span>{{ f.label }}</span>
+        <i class="bi bi-x" aria-hidden="true"></i>
+      </a>
+    {% endfor %}
+  </div>
+  {% endif %}
+
+  <div class="table-responsive" tabindex="0" role="region" aria-label="Students directory">
+    <table class="table table-hover table-srms mb-0">
+      <thead>
+        <tr>
+          <th>
+            <a href="?{{ sort.query_prefix }}sort=register_number&dir={% if sort.field == 'register_number' %}{{ sort.next_dir }}{% else %}asc{% endif %}" class="sort-link">
+              Register No {% if sort.field == 'register_number' %}<i class="bi bi-caret-{% if sort.dir == 'asc' %}up{% else %}down{% endif %}-fill"></i>{% endif %}
+            </a>
+          </th>
+          <th>
+            <a href="?{{ sort.query_prefix }}sort=name&dir={% if sort.field == 'name' %}{{ sort.next_dir }}{% else %}asc{% endif %}" class="sort-link">
+              Student Name {% if sort.field == 'name' %}<i class="bi bi-caret-{% if sort.dir == 'asc' %}up{% else %}down{% endif %}-fill"></i>{% endif %}
+            </a>
+          </th>
+          <th>Email</th>
+          <th>Mobile</th>
+          <th>
+            <a href="?{{ sort.query_prefix }}sort=department&dir={% if sort.field == 'department' %}{{ sort.next_dir }}{% else %}asc{% endif %}" class="sort-link">
+              Department {% if sort.field == 'department' %}<i class="bi bi-caret-{% if sort.dir == 'asc' %}up{% else %}down{% endif %}-fill"></i>{% endif %}
+            </a>
+          </th>
+          <th>
+            <a href="?{{ sort.query_prefix }}sort=programme&dir={% if sort.field == 'programme' %}{{ sort.next_dir }}{% else %}asc{% endif %}" class="sort-link">
+              Programme {% if sort.field == 'programme' %}<i class="bi bi-caret-{% if sort.dir == 'asc' %}up{% else %}down{% endif %}-fill"></i>{% endif %}
+            </a>
+          </th>
+          <th>
+            <a href="?{{ sort.query_prefix }}sort=level&dir={% if sort.field == 'level' %}{{ sort.next_dir }}{% else %}asc{% endif %}" class="sort-link">
+              Level {% if sort.field == 'level' %}<i class="bi bi-caret-{% if sort.dir == 'asc' %}up{% else %}down{% endif %}-fill"></i>{% endif %}
+            </a>
+          </th>
+          <th>
+            <a href="?{{ sort.query_prefix }}sort=semester&dir={% if sort.field == 'semester' %}{{ sort.next_dir }}{% else %}asc{% endif %}" class="sort-link">
+              Sem {% if sort.field == 'semester' %}<i class="bi bi-caret-{% if sort.dir == 'asc' %}up{% else %}down{% endif %}-fill"></i>{% endif %}
+            </a>
+          </th>
+          <th>
+            <a href="?{{ sort.query_prefix }}sort=year&dir={% if sort.field == 'year' %}{{ sort.next_dir }}{% else %}asc{% endif %}" class="sort-link">
+              Year {% if sort.field == 'year' %}<i class="bi bi-caret-{% if sort.dir == 'asc' %}up{% else %}down{% endif %}-fill"></i>{% endif %}
+            </a>
+          </th>
+          <th>
+            <a href="?{{ sort.query_prefix }}sort=status&dir={% if sort.field == 'status' %}{{ sort.next_dir }}{% else %}asc{% endif %}" class="sort-link">
+              Status {% if sort.field == 'status' %}<i class="bi bi-caret-{% if sort.dir == 'asc' %}up{% else %}down{% endif %}-fill"></i>{% endif %}
+            </a>
+          </th>
+          <th class="text-end">Actions</th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for s in page_obj %}
+        <tr>
+          <th><a href="{% url 'students:detail' s.pk %}" class="text-decoration-none">{{ s.register_number }}</a></th>
+          <td class="fw-medium">{{ s.full_name }}</td>
+          <td class="small">{{ s.email }}</td>
+          <td class="small text-nowrap">{{ s.mobile_number }}</td>
+          <td>{{ s.department.display_short_name }}</td>
+          <td>{{ s.programme.name }}</td>
+          <td><span class="badge bg-info-subtle text-info-emphasis">{{ s.academic_level }}</span></td>
+          <td>Sem {{ s.current_semester }}</td>
+          <td class="text-nowrap">{{ s.academic_year.name }}</td>
+          <td>
+            <span class="badge bg-{% if s.student_status == 'ACTIVE' %}success{% elif s.student_status == 'GRADUATED' %}primary{% else %}warning{% endif %}-subtle text-{% if s.student_status == 'ACTIVE' %}success{% elif s.student_status == 'GRADUATED' %}primary{% else %}warning{% endif %}-emphasis">
+              {{ s.get_student_status_display }}
+            </span>
+          </td>
+          <td class="text-end text-nowrap">
+            <a href="{% url 'students:detail' s.pk %}" class="btn btn-sm btn-outline-secondary">Profile</a>
+            {% if nav_flags.can_manage_students %}
+              <a href="{% url 'students:edit' s.pk %}" class="btn btn-sm btn-outline-primary">Edit</a>
+              <form method="post" action="{% url 'students:delete' s.pk %}" class="d-inline" data-confirm="Archive student '{{ s.full_name }}' ({{ s.register_number }})?" data-confirm-title="Archive Student">
+                {% csrf_token %}
+                <button type="submit" class="btn btn-sm btn-outline-danger">Archive</button>
+              </form>
+            {% endif %}
+          </td>
+        </tr>
+        {% empty %}
+        <tr>
+          <td colspan="11" class="text-center py-5">
+            <div class="text-muted mb-2"><i class="bi bi-people fs-2 d-block mb-1"></i>No students match your current search or filters.</div>
+            {% if active_filters %}
+              <a href="{% url 'students:list' %}" class="btn btn-sm btn-outline-primary">Clear All Filters</a>
+            {% endif %}
+          </td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+  {% include "includes/pagination.html" %}
+</div>
+{% endblock %}

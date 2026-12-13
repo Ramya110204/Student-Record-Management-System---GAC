@@ -1,0 +1,184 @@
+{% load static %}
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>{{ portal_info.title }} | {{ institution_name }}</title>
+  <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" rel="stylesheet" crossorigin="anonymous">
+  <link href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.min.css" rel="stylesheet" crossorigin="anonymous">
+  <link href="{% static 'css/login.css' %}" rel="stylesheet">
+</head>
+<body class="srms-login-body">
+
+  <!-- Decorative subtle top-right accent beams -->
+  <svg class="srms-login-streaks" viewBox="0 0 300 300" aria-hidden="true">
+    <line x1="120" y1="300" x2="300" y2="20" stroke="#a78bfa" stroke-width="26" stroke-linecap="round"/>
+    <line x1="200" y1="300" x2="340" y2="85" stroke="#6366f1" stroke-width="18" stroke-linecap="round"/>
+  </svg>
+
+  <main class="srms-login-main">
+    <div class="container">
+      <div class="row align-items-center justify-content-between g-5">
+
+        <!-- Left Institution Showcase -->
+        <div class="col-lg-6 col-xl-6">
+          <div class="srms-crest-wrap">
+            <!-- College Crest SVG Emblem -->
+            <svg width="78" height="78" viewBox="0 0 96 96" fill="none" aria-hidden="true">
+              <!-- Laurel wreath -->
+              <path d="M22 68C14 55 15 36 27 25C24 38 25 53 33 65L22 68Z" fill="#f5c451"/>
+              <path d="M74 68C82 55 81 36 69 25C72 38 71 53 63 65L74 68Z" fill="#f5c451"/>
+              <path d="M28 73C38 79 58 79 68 73L63 67C54 71 42 71 33 67L28 73Z" fill="#e0a938"/>
+              <!-- Torch flame -->
+              <path d="M48 11C53 18 55 24 51 29C49 31 47 31 45 29C41 24 43 18 48 11Z" fill="#fb923c"/>
+              <path d="M48 16C51 20 51 24 48 27C45 24 45 20 48 16Z" fill="#fde047"/>
+              <!-- Shield / Book -->
+              <rect x="30" y="33" width="36" height="30" rx="6" fill="#0f2352" stroke="#f5c451" stroke-width="2.5"/>
+              <path d="M35 41C40 39 45 40 48 43C51 40 56 39 61 41V57C56 55 51 56 48 59C45 56 40 55 35 57V41Z" fill="#ffffff"/>
+              <line x1="48" y1="43" x2="48" y2="59" stroke="#1e3a8a" stroke-width="2"/>
+            </svg>
+            <div>
+              <h1 class="srms-institution-title">{{ institution_name }}</h1>
+              <div class="srms-institution-motto">Learn &bull; Grow &bull; Excel</div>
+            </div>
+          </div>
+
+          <div class="srms-hero-brand">
+            <span class="text-white">{{ institution_prefix }}</span>
+            <span class="brand-accent">SRMS</span>
+          </div>
+          <div class="srms-hero-subtitle">Student Record Management System</div>
+
+          <div class="srms-hero-tagline">
+            Empowering Education,<br>Enriching Futures...
+          </div>
+
+          <div class="srms-feature-list">
+            <div class="srms-feature-item">
+              <div class="srms-feature-circle" aria-hidden="true"><i class="bi bi-mortarboard-fill"></i></div>
+              <span class="srms-feature-label">Manage<br>Students</span>
+            </div>
+            <div class="srms-feature-item">
+              <div class="srms-feature-circle" aria-hidden="true"><i class="bi bi-graph-up-arrow"></i></div>
+              <span class="srms-feature-label">Track<br>Performance</span>
+            </div>
+            <div class="srms-feature-item">
+              <div class="srms-feature-circle" aria-hidden="true"><i class="bi bi-book-half"></i></div>
+              <span class="srms-feature-label">Build a<br>Better Future</span>
+            </div>
+          </div>
+        </div>
+
+        <!-- Right Glassmorphic Login Card -->
+        <div class="col-lg-5 col-xl-4 ms-lg-auto">
+          <div class="srms-glass-card">
+            <div class="srms-top-emblem" aria-hidden="true">
+              <svg width="46" height="46" viewBox="0 0 64 64" fill="none">
+                <path d="M32 10L6 22L32 34L58 22L32 10Z" fill="#0f2859"/>
+                <path d="M18 28V38C18 42 24 46 32 46C40 46 46 42 46 38V28L32 35L18 28Z" fill="#1d4ed8"/>
+                <path d="M52 24V40" stroke="#0f2859" stroke-width="3" stroke-linecap="round"/>
+                <path d="M14 48C21 44 27 45 32 49C37 45 43 44 50 48" stroke="#0f2859" stroke-width="3" stroke-linecap="round"/>
+              </svg>
+            </div>
+
+            <div class="srms-portal-pills" role="navigation" aria-label="Login Portal Switcher">
+              <a href="{% url 'accounts:login_admin' %}" class="srms-portal-pill {% if portal == 'admin' %}active{% endif %}">Admin</a>
+              <a href="{% url 'accounts:login_faculty' %}" class="srms-portal-pill {% if portal == 'faculty' %}active{% endif %}">Staff</a>
+              <a href="{% url 'accounts:login_student' %}" class="srms-portal-pill {% if portal == 'student' %}active{% endif %}">Student</a>
+            </div>
+
+            <div class="text-center mb-3">
+              <h2 class="h4 fw-bold text-white mb-1">
+                {% if portal == 'general' %}Welcome Back!{% else %}{{ portal_info.title }}{% endif %}
+              </h2>
+              <p class="small text-light text-opacity-75 mb-0">
+                {% if portal == 'general' %}Login to access your academic profile{% else %}{{ portal_info.subtitle }}{% endif %}
+              </p>
+            </div>
+
+            {% if messages %}
+              {% for message in messages %}
+                <div class="alert alert-{% if message.tags == 'error' %}danger{% else %}{{ message.tags|default:'info' }}{% endif %} py-2 small rounded-3 border-0" role="alert">
+                  {{ message }}
+                </div>
+              {% endfor %}
+            {% endif %}
+
+            {% if form.non_field_errors %}
+              <div class="alert alert-danger py-2 small rounded-3 border-0" role="alert">
+                {% for err in form.non_field_errors %}{{ err }}{% endfor %}
+              </div>
+            {% endif %}
+
+            <form id="srmsLoginForm" method="post" novalidate>
+              {% csrf_token %}
+              {% if next %}
+                <input type="hidden" name="next" value="{{ next }}">
+              {% endif %}
+
+              <div class="mb-3">
+                <label for="{{ form.username.id_for_label }}" class="visually-hidden">Username or Register Number</label>
+                <div class="srms-input-pill">
+                  <i class="bi bi-person-fill srms-input-icon" aria-hidden="true"></i>
+                  {{ form.username }}
+                </div>
+                {% if form.username.errors %}
+                  <div class="text-warning small mt-1 ps-3">{{ form.username.errors.0 }}</div>
+                {% endif %}
+              </div>
+
+              <div class="mb-3">
+                <label for="{{ form.password.id_for_label }}" class="visually-hidden">Password</label>
+                <div class="srms-input-pill">
+                  <i class="bi bi-lock-fill srms-input-icon" aria-hidden="true"></i>
+                  {{ form.password }}
+                  <button id="togglePasswordBtn" type="button" class="srms-pw-toggle" aria-pressed="false" aria-label="Show password">
+                    <i id="togglePasswordIcon" class="bi bi-eye-slash" aria-hidden="true"></i>
+                  </button>
+                </div>
+                {% if form.password.errors %}
+                  <div class="text-warning small mt-1 ps-3">{{ form.password.errors.0 }}</div>
+                {% endif %}
+              </div>
+
+              <div class="d-flex justify-content-between align-items-center mb-3 px-1 small">
+                <div class="form-check">
+                  {{ form.remember_me }}
+                  <label for="{{ form.remember_me.id_for_label }}" class="form-check-label text-light">Remember Me</label>
+                </div>
+                <a href="{% url 'accounts:password_reset' %}" class="text-light text-opacity-75 text-decoration-none">Forgot Password?</a>
+              </div>
+
+              <button id="srmsLoginSubmitBtn" type="submit" class="btn srms-btn-login">
+                <i class="bi bi-box-arrow-in-right me-1"></i> Login
+              </button>
+            </form>
+
+            <div class="srms-card-footer-motto">
+              <span>{{ institution_prefix }} &bull; Knowledge &bull; Excellence</span>
+            </div>
+          </div>
+        </div>
+
+      </div>
+    </div>
+  </main>
+
+  <!-- Sweeping Decorative Bottom Wave -->
+  <svg class="srms-login-wave" viewBox="0 0 1440 120" preserveAspectRatio="none" aria-hidden="true">
+    <defs>
+      <linearGradient id="srmsWaveGrad" x1="0%" y1="0%" x2="100%" y2="0%">
+        <stop offset="0%" stop-color="#6366f1"/>
+        <stop offset="45%" stop-color="#4338ca"/>
+        <stop offset="100%" stop-color="#1e3a8a"/>
+      </linearGradient>
+    </defs>
+    <path d="M0,42 C240,115 560,18 920,76 C1160,114 1320,88 1440,56 L1440,120 L0,120 Z" fill="url(#srmsWaveGrad)" opacity="0.92"/>
+    <path d="M0,78 C320,25 680,122 1080,68 C1260,44 1370,68 1440,84 L1440,120 L0,120 Z" fill="#172554" opacity="0.96"/>
+  </svg>
+
+  <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js" crossorigin="anonymous"></script>
+  <script src="{% static 'js/login.js' %}"></script>
+</body>
+</html>

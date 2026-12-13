@@ -1,0 +1,75 @@
+{% extends "base.html" %}
+{% block title %}Results{% endblock %}
+{% block page_heading %}Examination Results{% endblock %}
+
+{% block content %}
+<div class="srms-card p-4">
+  <search class="mb-3 d-block">
+    <form method="get" class="row g-2 align-items-end">
+      <div class="col-md-3">
+        <label for="resQ" class="form-label small text-muted mb-1">Student</label>
+        <input id="resQ" type="search" name="q" value="{{ filters.q }}" class="form-control form-control-sm" placeholder="Register no or name...">
+      </div>
+      <div class="col-md-4">
+        <label for="resExam" class="form-label small text-muted mb-1">Examination</label>
+        <select id="resExam" name="examination" class="form-select form-select-sm">
+          <option value="">All Examinations</option>
+          {% for e in examinations %}
+            <option value="{{ e.pk }}" {% if filters.examination == e.pk|stringformat:"s" %}selected{% endif %}>{{ e }}</option>
+          {% endfor %}
+        </select>
+      </div>
+      <div class="col-md-3">
+        <label for="resStatus" class="form-label small text-muted mb-1">Result Status</label>
+        <select id="resStatus" name="status" class="form-select form-select-sm">
+          <option value="">All</option>
+          {% for val, label in status_choices %}
+            <option value="{{ val }}" {% if filters.status == val %}selected{% endif %}>{{ label }}</option>
+          {% endfor %}
+        </select>
+      </div>
+      <div class="col-md-2">
+        <button type="submit" class="btn btn-sm btn-navy w-100">Filter</button>
+      </div>
+    </form>
+  </search>
+
+  <div class="table-responsive">
+    <table class="table table-hover table-srms mb-0">
+      <thead>
+        <tr>
+          <th>Register No</th>
+          <th>Student Name</th>
+          <th>Examination</th>
+          <th>Sem</th>
+          <th>Total Marks</th>
+          <th>Percentage</th>
+          <th>Grade</th>
+          <th>Status</th>
+          <th>Published</th>
+          <th class="text-end">Action</th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for r in page_obj %}
+        <tr>
+          <th>{{ r.student.register_number }}</th>
+          <td>{{ r.student.full_name }}</td>
+          <td>{{ r.examination.name }}</td>
+          <td>Sem {{ r.examination.semester_number }}</td>
+          <td>{{ r.total_marks_obtained }} / {{ r.total_max_marks }}</td>
+          <td>{{ r.percentage }}%</td>
+          <td><span class="badge bg-primary">{{ r.overall_grade }}</span></td>
+          <td><span class="badge bg-{% if r.result_status == 'PASS' %}success{% else %}danger{% endif %}">{{ r.get_result_status_display }}</span></td>
+          <td>{% if r.is_published %}<span class="badge bg-success-subtle text-success-emphasis">Yes</span>{% else %}<span class="badge bg-secondary-subtle text-secondary-emphasis">Draft</span>{% endif %}</td>
+          <td class="text-end"><a href="{% url 'examinations:result_detail' r.pk %}" class="btn btn-sm btn-outline-secondary">Marksheet</a></td>
+        </tr>
+        {% empty %}
+        <tr><td colspan="10" class="text-center text-muted py-4">No results found.</td></tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+  {% include "includes/pagination.html" %}
+</div>
+{% endblock %}

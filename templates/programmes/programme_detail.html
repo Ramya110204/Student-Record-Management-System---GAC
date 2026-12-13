@@ -1,0 +1,52 @@
+{% extends "base.html" %}
+{% block title %}{{ programme.name }}{% endblock %}
+{% block page_heading %}{{ programme.name }}{% endblock %}
+
+{% block content %}
+<div class="row g-4">
+  <div class="col-lg-4">
+    <div class="srms-card p-4">
+      <span class="badge bg-navy mb-2">{{ programme.code }}</span>
+      <h2 class="h5 fw-bold">{{ programme.name }}</h2>
+      <p class="small text-muted">{{ programme.description|default:"Arts and Science degree programme." }}</p>
+      <dl class="row small mb-0">
+        <dt class="col-5 text-muted">Department</dt>
+        <dd class="col-7">{{ programme.department.name }}</dd>
+        <dt class="col-5 text-muted">Academic Level</dt>
+        <dd class="col-7">{{ programme.get_academic_level_display }}</dd>
+        <dt class="col-5 text-muted">Duration</dt>
+        <dd class="col-7">{{ programme.duration_years }} Years / {{ programme.total_semesters }} Semesters</dd>
+      </dl>
+    </div>
+  </div>
+  <div class="col-lg-8">
+    <div class="srms-card p-4">
+      <div class="d-flex justify-content-between align-items-center mb-3">
+        <h2 class="h6 fw-bold mb-0">Programme Curriculum</h2>
+        {% if nav_flags.can_manage_curriculum %}
+          <a href="{% url 'curriculum:curriculum_create' %}" class="btn btn-sm btn-accent">Allocate Subject</a>
+        {% endif %}
+      </div>
+      <div class="table-responsive">
+        <table class="table table-sm table-srms mb-0">
+          <thead><tr><th>Year</th><th>Semester</th><th>Subject Code</th><th>Subject Name</th><th>Type</th><th>Credits</th></tr></thead>
+          <tbody>
+            {% for item in curriculum_items %}
+            <tr>
+              <td>{{ item.academic_year.name }}</td>
+              <td>Sem {{ item.semester_number }}</td>
+              <th>{{ item.subject.code }}</th>
+              <td>{{ item.subject.name }}</td>
+              <td><span class="badge bg-secondary-subtle text-secondary-emphasis">{{ item.get_subject_type_display }}</span></td>
+              <td>{{ item.credits }}</td>
+            </tr>
+            {% empty %}
+            <tr><td colspan="6" class="text-muted py-3 text-center">No subjects allocated to this programme yet.</td></tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
+    </div>
+  </div>
+</div>
+{% endblock %}

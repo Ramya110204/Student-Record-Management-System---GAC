@@ -1,0 +1,105 @@
+{% extends "base.html" %}
+{% block title %}Student Portal{% endblock %}
+{% block page_heading %}Student Portal Dashboard{% endblock %}
+
+{% block content %}
+{% if not student %}
+  <div class="alert alert-warning">Your user account is not yet linked to a Student profile. Please contact the College Administrator.</div>
+{% else %}
+<div class="row g-4 mb-4">
+  <div class="col-lg-4">
+    <div class="srms-card p-4 h-100">
+      <div class="d-flex align-items-center gap-3 mb-3">
+        {% if student.profile_photo %}
+          <img src="{{ student.profile_photo.url }}" alt="{{ student.full_name }}" class="rounded-circle object-fit-cover" width="64" height="64">
+        {% else %}
+          <div class="rounded-circle bg-navy text-white d-flex align-items-center justify-content-center fw-bold fs-4" style="width:64px;height:64px;">
+            {{ student.first_name|slice:":1" }}{{ student.last_name|slice:":1" }}
+          </div>
+        {% endif %}
+        <div>
+          <h2 class="h5 fw-bold mb-0">{{ student.full_name }}</h2>
+          <div class="text-muted small">{{ student.register_number }}</div>
+          <span class="badge bg-primary mt-1">{{ student.programme.name }}</span>
+        </div>
+      </div>
+      <dl class="row small mb-0">
+        <dt class="col-5 text-muted">Department</dt>
+        <dd class="col-7">{{ student.department.display_short_name }}</dd>
+        <dt class="col-5 text-muted">Level</dt>
+        <dd class="col-7">{{ student.get_academic_level_display }}</dd>
+        <dt class="col-5 text-muted">Current Semester</dt>
+        <dd class="col-7">Semester {{ student.current_semester }}</dd>
+        <dt class="col-5 text-muted">Academic Year</dt>
+        <dd class="col-7">{{ student.academic_year.name }}</dd>
+        <dt class="col-5 text-muted">Status</dt>
+        <dd class="col-7"><span class="badge bg-success">{{ student.get_student_status_display }}</span></dd>
+      </dl>
+      <a href="{% url 'students:detail' student.pk %}" class="btn btn-sm btn-outline-primary w-100 mt-3">View Full Profile &amp; History</a>
+    </div>
+  </div>
+
+  <div class="col-lg-8">
+    <div class="row g-3 mb-3">
+      <div class="col-sm-6">
+        <div class="kpi-card">
+          <div class="text-muted small">Current Semester Attendance</div>
+          <div class="d-flex align-items-baseline gap-2 mt-1">
+            <span class="fs-3 fw-bold">{{ attendance_summary.percentage }}%</span>
+            <span class="badge bg-{{ attendance_summary.indicator.badge }}">{{ attendance_summary.indicator.label }}</span>
+          </div>
+          <div class="small text-muted mt-1">
+            Present: {{ attendance_summary.present }} / {{ attendance_summary.total }} classes
+          </div>
+        </div>
+      </div>
+      <div class="col-sm-6">
+        <div class="kpi-card">
+          <div class="text-muted small">Enrolled Subjects (Sem {{ student.current_semester }})</div>
+          <div class="fs-3 fw-bold mt-1">{{ enrolled_subjects|length }}</div>
+          <div class="small text-muted mt-1">Active curriculum courses</div>
+        </div>
+      </div>
+    </div>
+
+    <div class="srms-card p-4">
+      <h2 class="h6 fw-bold mb-3">Published Examination Results</h2>
+      <div class="table-responsive">
+        <table class="table table-sm table-srms mb-0">
+          <thead>
+            <tr>
+              <th>Examination</th>
+              <th>Semester</th>
+              <th>Marks</th>
+              <th>Percentage</th>
+              <th>Grade</th>
+              <th>Status</th>
+              <th></th>
+            </tr>
+          </thead>
+          <tbody>
+            {% for r in published_results %}
+            <tr>
+              <th>{{ r.examination.name }}</th>
+              <td>Sem {{ r.examination.semester_number }}</td>
+              <td>{{ r.total_marks_obtained }} / {{ r.total_max_marks }}</td>
+              <td>{{ r.percentage }}%</td>
+              <td><span class="badge bg-primary">{{ r.overall_grade }}</span></td>
+              <td>
+                <span class="badge bg-{% if r.result_status == 'PASS' %}success{% else %}danger{% endif %}">
+                  {{ r.get_result_status_display }}
+                </span>
+              </td>
+              <td><a href="{% url 'examinations:result_detail' r.pk %}" class="btn btn-sm btn-outline-secondary">Marksheet</a></td>
+            </tr>
+            {% empty %}
+            <tr><td colspan="7" class="text-center text-muted py-3">No published results available yet.</td></tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
+    </div>
+  </div>
+</div>
+{% endif %}
+{% endblock %}

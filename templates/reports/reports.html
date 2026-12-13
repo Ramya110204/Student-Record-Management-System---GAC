@@ -1,0 +1,106 @@
+{% extends "base.html" %}
+{% block title %}Reports &amp; Exports{% endblock %}
+{% block page_heading %}Reports &amp; Analytics Export{% endblock %}
+
+{% block content %}
+<div class="srms-card p-4 mb-4 no-print">
+  <h2 class="h6 fw-bold mb-3">Configure Report Filters</h2>
+  <search>
+    <form method="get" class="row g-2 align-items-end">
+      <div class="col-md-3">
+        <label for="repType" class="form-label small text-muted mb-1">Report Type</label>
+        <select id="repType" name="report_type" class="form-select form-select-sm">
+          {% for val, label in report_types %}
+            <option value="{{ val }}" {% if selected_report == val %}selected{% endif %}>{{ label }}</option>
+          {% endfor %}
+        </select>
+      </div>
+      <div class="col-md-2">
+        <label for="repDept" class="form-label small text-muted mb-1">Department</label>
+        <select id="repDept" name="department" class="form-select form-select-sm">
+          <option value="">All</option>
+          {% for d in departments %}
+            <option value="{{ d.pk }}" {% if filters.department == d.pk|stringformat:"s" %}selected{% endif %}>{{ d.display_short_name }}</option>
+          {% endfor %}
+        </select>
+      </div>
+      <div class="col-md-2">
+        <label for="repProg" class="form-label small text-muted mb-1">Programme</label>
+        <select id="repProg" name="programme" class="form-select form-select-sm">
+          <option value="">All</option>
+          {% for p in programmes %}
+            <option value="{{ p.pk }}" {% if filters.programme == p.pk|stringformat:"s" %}selected{% endif %}>{{ p.name }}</option>
+          {% endfor %}
+        </select>
+      </div>
+      <div class="col-md-1">
+        <label for="repLevel" class="form-label small text-muted mb-1">Level</label>
+        <select id="repLevel" name="academic_level" class="form-select form-select-sm">
+          <option value="">All</option>
+          {% for val, label in level_choices %}
+            <option value="{{ val }}" {% if filters.academic_level == val %}selected{% endif %}>{{ val }}</option>
+          {% endfor %}
+        </select>
+      </div>
+      <div class="col-md-2">
+        <label for="repYear" class="form-label small text-muted mb-1">Academic Year</label>
+        <select id="repYear" name="academic_year" class="form-select form-select-sm">
+          <option value="">All</option>
+          {% for y in academic_years %}
+            <option value="{{ y.pk }}" {% if filters.academic_year == y.pk|stringformat:"s" %}selected{% endif %}>{{ y.name }}</option>
+          {% endfor %}
+        </select>
+      </div>
+      <div class="col-md-1">
+        <label for="repSem" class="form-label small text-muted mb-1">Sem</label>
+        <input id="repSem" type="number" name="semester" value="{{ filters.semester }}" min="1" max="10" class="form-control form-control-sm">
+      </div>
+      <div class="col-md-1">
+        <button type="submit" class="btn btn-sm btn-navy w-100">Generate</button>
+      </div>
+    </form>
+  </search>
+</div>
+
+<div class="srms-card p-4">
+  <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3">
+    <div>
+      <h2 class="h5 fw-bold mb-0">{{ report_title }}</h2>
+      <small class="text-muted">{{ institution_name }} &bull; {{ rows|length }} record(s)</small>
+    </div>
+    <div class="d-flex flex-wrap gap-2 no-print">
+      <a href="?report_type={{ selected_report }}&department={{ filters.department }}&programme={{ filters.programme }}&academic_level={{ filters.academic_level }}&academic_year={{ filters.academic_year }}&semester={{ filters.semester }}&status={{ filters.status }}&export=csv" class="btn btn-sm btn-outline-success">
+        <i class="bi bi-filetype-csv me-1"></i> CSV
+      </a>
+      <a href="?report_type={{ selected_report }}&department={{ filters.department }}&programme={{ filters.programme }}&academic_level={{ filters.academic_level }}&academic_year={{ filters.academic_year }}&semester={{ filters.semester }}&status={{ filters.status }}&export=xlsx" class="btn btn-sm btn-outline-primary">
+        <i class="bi bi-file-earmark-excel me-1"></i> Excel (XLSX)
+      </a>
+      <a href="?report_type={{ selected_report }}&department={{ filters.department }}&programme={{ filters.programme }}&academic_level={{ filters.academic_level }}&academic_year={{ filters.academic_year }}&semester={{ filters.semester }}&status={{ filters.status }}&export=pdf" class="btn btn-sm btn-outline-danger">
+        <i class="bi bi-file-earmark-pdf me-1"></i> PDF
+      </a>
+      <button type="button" class="btn btn-sm btn-outline-secondary" data-print-page>
+        <i class="bi bi-printer me-1"></i> Print
+      </button>
+    </div>
+  </div>
+
+  <div class="table-responsive" tabindex="0" role="region" aria-label="{{ report_title }}">
+    <table class="table table-sm table-bordered table-hover table-srms mb-0">
+      <thead>
+        <tr>
+          {% for h in headers %}<th>{{ h }}</th>{% endfor %}
+        </tr>
+      </thead>
+      <tbody>
+        {% for row in rows %}
+        <tr>
+          {% for cell in row %}<td>{{ cell }}</td>{% endfor %}
+        </tr>
+        {% empty %}
+        <tr><td colspan="{{ headers|length }}" class="text-center text-muted py-4">No records match the selected filters.</td></tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</div>
+{% endblock %}

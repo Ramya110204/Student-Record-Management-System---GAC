@@ -1,0 +1,73 @@
+{% extends "base.html" %}
+{% block title %}{{ title }}{% endblock %}
+{% block page_heading %}{{ title }}{% endblock %}
+
+{% block content %}
+<div class="srms-card p-4">
+  <form method="post" enctype="multipart/form-data">
+    {% csrf_token %}
+    {% if student_form.non_field_errors or guardian_form.non_field_errors %}
+      <div class="alert alert-danger">
+        {{ student_form.non_field_errors }}
+        {{ guardian_form.non_field_errors }}
+      </div>
+    {% endif %}
+
+    <fieldset class="mb-4">
+      <legend class="h6 fw-bold border-bottom pb-2 mb-3">Personal Details</legend>
+      <div class="row g-3">
+        {% for field in student_form %}
+          {% if field.name in "student_id,register_number,first_name,last_name,date_of_birth,gender,email,mobile_number,profile_photo,blood_group,address,city,state,pin_code" %}
+            <div class="col-md-4">
+              <label for="{{ field.id_for_label }}" class="form-label fw-medium">{{ field.label }}</label>
+              {{ field }}
+              {% if field.errors %}<div class="text-danger small">{{ field.errors.0 }}</div>{% endif %}
+            </div>
+          {% endif %}
+        {% endfor %}
+      </div>
+    </fieldset>
+
+    <fieldset class="mb-4">
+      <legend class="h6 fw-bold border-bottom pb-2 mb-3">Academic Details &amp; Portal Account</legend>
+      <div class="row g-3">
+        {% for field in student_form %}
+          {% if field.name in "admission_number,admission_date,academic_year,academic_level,department,programme,current_semester,admission_type,study_status,student_status,create_user_account,portal_password" %}
+            <div class="col-md-4">
+              {% if field.field.widget.input_type == 'checkbox' %}
+                <div class="form-check mt-4">
+                  {{ field }}
+                  <label for="{{ field.id_for_label }}" class="form-check-label fw-medium">{{ field.label }}</label>
+                </div>
+              {% else %}
+                <label for="{{ field.id_for_label }}" class="form-label fw-medium">{{ field.label }}</label>
+                {{ field }}
+              {% endif %}
+              {% if field.help_text %}<div class="form-text">{{ field.help_text }}</div>{% endif %}
+              {% if field.errors %}<div class="text-danger small">{{ field.errors.0 }}</div>{% endif %}
+            </div>
+          {% endif %}
+        {% endfor %}
+      </div>
+    </fieldset>
+
+    <fieldset class="mb-4">
+      <legend class="h6 fw-bold border-bottom pb-2 mb-3">Parent / Guardian Details</legend>
+      <div class="row g-3">
+        {% for field in guardian_form %}
+          <div class="col-md-4">
+            <label for="{{ field.id_for_label }}" class="form-label fw-medium">{{ field.label }}</label>
+            {{ field }}
+            {% if field.errors %}<div class="text-danger small">{{ field.errors.0 }}</div>{% endif %}
+          </div>
+        {% endfor %}
+      </div>
+    </fieldset>
+
+    <div class="d-flex gap-2">
+      <button type="submit" class="btn btn-navy"><i class="bi bi-check2-circle me-1"></i> Save Student Record</button>
+      <a href="{% url 'students:list' %}" class="btn btn-light border">Cancel</a>
+    </div>
+  </form>
+</div>
+{% endblock %}

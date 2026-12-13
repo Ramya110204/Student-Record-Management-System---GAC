@@ -1,0 +1,50 @@
+{% extends "base.html" %}
+{% block title %}Global Search{% endblock %}
+{% block page_heading %}Global Student Search{% endblock %}
+
+{% block content %}
+<div class="srms-card p-4">
+  <search class="mb-4 d-block">
+    <form method="get" class="d-flex gap-2" style="max-width: 600px;">
+      <input type="search" name="q" value="{{ query }}" class="form-control" placeholder="Search by name, register number, email, department, or programme..." autofocus>
+      <button type="submit" class="btn btn-navy"><i class="bi bi-search me-1"></i> Search</button>
+    </form>
+  </search>
+
+  {% if query %}
+  <div class="table-responsive">
+    <table class="table table-hover table-srms mb-0">
+      <thead>
+        <tr>
+          <th>Register No</th>
+          <th>Student Name</th>
+          <th>Email</th>
+          <th>Department</th>
+          <th>Programme</th>
+          <th>Level / Sem</th>
+          <th>Status</th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for s in page_obj %}
+        <tr>
+          <th><a href="{% url 'students:detail' s.pk %}" class="text-decoration-none">{{ s.register_number }}</a></th>
+          <td>{{ s.full_name }}</td>
+          <td>{{ s.email }}</td>
+          <td>{{ s.department.display_short_name }}</td>
+          <td>{{ s.programme.name }}</td>
+          <td>{{ s.academic_level }} / Sem {{ s.current_semester }}</td>
+          <td><span class="badge bg-success-subtle text-success-emphasis">{{ s.get_student_status_display }}</span></td>
+        </tr>
+        {% empty %}
+        <tr><td colspan="7" class="text-center text-muted py-4">No matching students found for "{{ query }}".</td></tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+  {% include "includes/pagination.html" %}
+  {% else %}
+    <p class="text-muted mb-0">Enter a student name, register number, email, department, or programme to search.</p>
+  {% endif %}
+</div>
+{% endblock %}

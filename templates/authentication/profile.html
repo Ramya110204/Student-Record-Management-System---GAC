@@ -1,0 +1,42 @@
+{% extends "base.html" %}
+{% block title %}My Account{% endblock %}
+{% block page_heading %}My Account &amp; Security{% endblock %}
+
+{% block content %}
+<div class="row g-4">
+  <div class="col-lg-5">
+    <div class="srms-card p-4">
+      <h2 class="h6 fw-bold mb-3">Account Information</h2>
+      <dl class="row mb-0 small">
+        <dt class="col-4 text-muted">Username</dt>
+        <dd class="col-8 fw-medium">{{ request.user.username }}</dd>
+        <dt class="col-4 text-muted">Full Name</dt>
+        <dd class="col-8">{{ request.user.get_full_name|default:"—" }}</dd>
+        <dt class="col-4 text-muted">Email</dt>
+        <dd class="col-8">{{ request.user.email }}</dd>
+        <dt class="col-4 text-muted">Role</dt>
+        <dd class="col-8"><span class="badge bg-primary">{{ request.user.get_role_display }}</span></dd>
+        <dt class="col-4 text-muted">Department</dt>
+        <dd class="col-8">{{ request.user.department.name|default:"All / Institution" }}</dd>
+      </dl>
+    </div>
+  </div>
+  <div class="col-lg-7">
+    <div class="srms-card p-4">
+      <h2 class="h6 fw-bold mb-3">Change Password</h2>
+      <form method="post">
+        {% csrf_token %}
+        {% for field in password_form %}
+          <div class="mb-3">
+            <label for="{{ field.id_for_label }}" class="form-label fw-medium">{{ field.label }}</label>
+            {{ field }}
+            {% if field.help_text %}<div class="form-text">{{ field.help_text|safe }}</div>{% endif %}
+            {% if field.errors %}<div class="text-danger small">{{ field.errors.0 }}</div>{% endif %}
+          </div>
+        {% endfor %}
+        <button type="submit" class="btn btn-navy"><i class="bi bi-key me-1"></i> Update Password</button>
+      </form>
+    </div>
+  </div>
+</div>
+{% endblock %}

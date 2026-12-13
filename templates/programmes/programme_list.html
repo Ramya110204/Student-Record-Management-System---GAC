@@ -1,0 +1,84 @@
+{% extends "base.html" %}
+{% block title %}Programmes{% endblock %}
+{% block page_heading %}UG &amp; PG Programmes{% endblock %}
+
+{% block content %}
+<div class="srms-card p-4">
+  <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3">
+    <search>
+      <form method="get" class="d-flex flex-wrap gap-2">
+        <input type="search" name="q" value="{{ filters.q }}" class="form-control form-control-sm" placeholder="Search programme..." style="width: 220px;">
+        <select name="department" class="form-select form-select-sm" style="width: 210px;">
+          <option value="">All Departments</option>
+          {% for d in departments %}
+            <option value="{{ d.pk }}" {% if filters.department == d.pk|stringformat:"s" %}selected{% endif %}>{{ d.display_short_name }}</option>
+          {% endfor %}
+        </select>
+        <select name="level" class="form-select form-select-sm" style="width: 150px;">
+          <option value="">UG &amp; PG</option>
+          {% for val, label in level_choices %}
+            <option value="{{ val }}" {% if filters.level == val %}selected{% endif %}>{{ label }}</option>
+          {% endfor %}
+        </select>
+        <button type="submit" class="btn btn-sm btn-navy">Filter</button>
+      </form>
+    </search>
+    {% if nav_flags.can_manage_programmes %}
+      <a href="{% url 'programmes:create' %}" class="btn btn-sm btn-accent">
+        <i class="bi bi-plus-lg me-1"></i> Add Programme
+      </a>
+    {% endif %}
+  </div>
+
+  <div class="table-responsive" tabindex="0" role="region" aria-label="Programmes table">
+    <table class="table table-hover table-srms mb-0">
+      <thead>
+        <tr>
+          <th>Code</th>
+          <th>Programme Name</th>
+          <th>Department</th>
+          <th>Level</th>
+          <th>Duration</th>
+          <th>Semesters</th>
+          <th>Active Students</th>
+          <th class="text-end">Actions</th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for p in page_obj %}
+        <tr>
+          <th><span class="badge bg-navy">{{ p.code }}</span></th>
+          <td><a href="{% url 'programmes:detail' p.pk %}" class="fw-semibold text-decoration-none">{{ p.name }}</a></td>
+          <td>{{ p.department.display_short_name }}</td>
+          <td>
+            <span class="badge bg-{% if p.academic_level == 'UG' %}info{% else %}primary{% endif %}-subtle text-{% if p.academic_level == 'UG' %}info{% else %}primary{% endif %}-emphasis">
+              {{ p.academic_level }}
+            </span>
+          </td>
+          <td>{{ p.duration_years }} Years</td>
+          <td>{{ p.total_semesters }} Semesters</td>
+          <td>
+            <a href="{% url 'students:list' %}?programme={{ p.pk }}" class="badge bg-primary-subtle text-primary-emphasis text-decoration-none">
+              {{ p.student_count }} student{{ p.student_count|pluralize }}
+            </a>
+          </td>
+          <td class="text-end text-nowrap">
+            <a href="{% url 'programmes:detail' p.pk %}" class="btn btn-sm btn-outline-secondary">Curriculum</a>
+            {% if nav_flags.can_manage_programmes %}
+              <a href="{% url 'programmes:edit' p.pk %}" class="btn btn-sm btn-outline-primary">Edit</a>
+              <form method="post" action="{% url 'programmes:delete' p.pk %}" class="d-inline" data-confirm="Archive programme '{{ p.name }}'?" data-confirm-title="Archive Programme">
+                {% csrf_token %}
+                <button type="submit" class="btn btn-sm btn-outline-danger">Archive</button>
+              </form>
+            {% endif %}
+          </td>
+        </tr>
+        {% empty %}
+        <tr><td colspan="8" class="text-center text-muted py-4">No programmes found.</td></tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+  {% include "includes/pagination.html" %}
+</div>
+{% endblock %}

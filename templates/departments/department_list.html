@@ -1,0 +1,74 @@
+{% extends "base.html" %}
+{% block title %}Departments{% endblock %}
+{% block page_heading %}Academic Departments{% endblock %}
+
+{% block content %}
+<div class="srms-card p-4">
+  <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3">
+    <search>
+      <form method="get" class="d-flex gap-2">
+        <input type="search" name="q" value="{{ query }}" class="form-control form-control-sm" placeholder="Search department..." style="width: 240px;">
+        <button type="submit" class="btn btn-sm btn-navy">Search</button>
+      </form>
+    </search>
+    {% if nav_flags.can_manage_departments %}
+      <a href="{% url 'departments:create' %}" class="btn btn-sm btn-accent">
+        <i class="bi bi-plus-lg me-1"></i> Add Department
+      </a>
+    {% endif %}
+  </div>
+
+  <div class="table-responsive" tabindex="0" role="region" aria-label="Departments list">
+    <table class="table table-hover table-srms mb-0">
+      <thead>
+        <tr>
+          <th>Code</th>
+          <th>Department Name</th>
+          <th>Head of Department</th>
+          <th>Programmes</th>
+          <th>Active Students</th>
+          <th>Faculty</th>
+          <th>Status</th>
+          <th class="text-end">Actions</th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for d in page_obj %}
+        <tr>
+          <th><span class="badge bg-navy">{{ d.code }}</span></th>
+          <td><a href="{% url 'departments:detail' d.pk %}" class="fw-semibold text-decoration-none">{{ d.name }}</a></td>
+          <td>{% if d.head %}{{ d.head.get_full_name|default:d.head.username }}{% else %}—{% endif %}</td>
+          <td>{{ d.programme_count }}</td>
+          <td>
+            <a href="{% url 'students:list' %}?department={{ d.pk }}" class="badge bg-primary-subtle text-primary-emphasis text-decoration-none">
+              {{ d.student_count }} student{{ d.student_count|pluralize }}
+            </a>
+          </td>
+          <td>{{ d.faculty_count }}</td>
+          <td>
+            {% if d.is_active %}
+              <span class="badge bg-success-subtle text-success-emphasis">Active</span>
+            {% else %}
+              <span class="badge bg-secondary-subtle text-secondary-emphasis">Inactive</span>
+            {% endif %}
+          </td>
+          <td class="text-end text-nowrap">
+            <a href="{% url 'departments:detail' d.pk %}" class="btn btn-sm btn-outline-secondary">View</a>
+            {% if nav_flags.can_manage_departments %}
+              <a href="{% url 'departments:edit' d.pk %}" class="btn btn-sm btn-outline-primary">Edit</a>
+              <form method="post" action="{% url 'departments:delete' d.pk %}" class="d-inline" data-confirm="Archive department '{{ d.name }}'?" data-confirm-title="Archive Department">
+                {% csrf_token %}
+                <button type="submit" class="btn btn-sm btn-outline-danger">Archive</button>
+              </form>
+            {% endif %}
+          </td>
+        </tr>
+        {% empty %}
+        <tr><td colspan="8" class="text-center text-muted py-4">No departments found.</td></tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+  {% include "includes/pagination.html" %}
+</div>
+{% endblock %}

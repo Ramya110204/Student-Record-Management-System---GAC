@@ -1,0 +1,29 @@
+{% extends "base.html" %}
+{% block title %}{{ title }}{% endblock %}
+{% block page_heading %}{{ title }}{% endblock %}
+
+{% block content %}
+<div class="srms-card p-4" style="max-width: 640px;">
+  <form method="post">
+    {% csrf_token %}
+    {% for field in form %}
+      <div class="mb-3">
+        {% if field.field.widget.input_type == 'checkbox' %}
+          <div class="form-check">
+            {{ field }}
+            <label for="{{ field.id_for_label }}" class="form-check-label fw-medium">{{ field.label }}</label>
+          </div>
+        {% else %}
+          <label for="{{ field.id_for_label }}" class="form-label fw-medium">{{ field.label }}</label>
+          {{ field }}
+        {% endif %}
+        {% if field.errors %}<div class="text-danger small">{{ field.errors.0 }}</div>{% endif %}
+      </div>
+    {% endfor %}
+    <div class="d-flex gap-2">
+      <button type="submit" class="btn btn-navy">Save Academic Year</button>
+      <a href="{% url 'academics:year_list' %}" class="btn btn-light border">Cancel</a>
+    </div>
+  </form>
+</div>
+{% endblock %}

@@ -1,0 +1,52 @@
+{% extends "base.html" %}
+{% block title %}{{ faculty.full_name }}{% endblock %}
+{% block page_heading %}{{ faculty.full_name }} ({{ faculty.employee_id }}){% endblock %}
+
+{% block content %}
+<div class="row g-4">
+  <div class="col-lg-4">
+    <div class="srms-card p-4">
+      <h2 class="h5 fw-bold">{{ faculty.full_name }}</h2>
+      <p class="text-muted small mb-3">{{ faculty.designation }} &bull; {{ faculty.department.name }}</p>
+      <dl class="row small mb-0">
+        <dt class="col-5 text-muted">Employee ID</dt><dd class="col-7">{{ faculty.employee_id }}</dd>
+        <dt class="col-5 text-muted">Qualification</dt><dd class="col-7">{{ faculty.qualification|default:"—" }}</dd>
+        <dt class="col-5 text-muted">Email</dt><dd class="col-7">{{ faculty.email }}</dd>
+        <dt class="col-5 text-muted">Phone</dt><dd class="col-7">{{ faculty.phone|default:"—" }}</dd>
+        <dt class="col-5 text-muted">Joining Date</dt><dd class="col-7">{{ faculty.joining_date|default:"—" }}</dd>
+      </dl>
+    </div>
+  </div>
+  <div class="col-lg-8">
+    <div class="srms-card p-4">
+      <div class="d-flex justify-content-between align-items-center mb-3">
+        <h2 class="h6 fw-bold mb-0">Assigned Subjects</h2>
+        <a href="{% url 'faculty:assignment_create' %}" class="btn btn-sm btn-accent">Assign Subject</a>
+      </div>
+      <div class="table-responsive">
+        <table class="table table-sm table-srms mb-0">
+          <thead><tr><th>Programme</th><th>Sem</th><th>Subject</th><th>Year</th><th class="text-end">Action</th></tr></thead>
+          <tbody>
+            {% for a in assignments %}
+            <tr>
+              <td>{{ a.curriculum.programme.name }}</td>
+              <td>Sem {{ a.curriculum.semester_number }}</td>
+              <th>{{ a.curriculum.subject.code }} - {{ a.curriculum.subject.name }}</th>
+              <td>{{ a.curriculum.academic_year.name }}</td>
+              <td class="text-end">
+                <form method="post" action="{% url 'faculty:assignment_delete' a.pk %}" class="d-inline" data-confirm="Remove this subject assignment?" data-confirm-title="Remove Assignment">
+                  {% csrf_token %}
+                  <button type="submit" class="btn btn-sm btn-outline-danger">Remove</button>
+                </form>
+              </td>
+            </tr>
+            {% empty %}
+            <tr><td colspan="5" class="text-muted text-center py-3">No subjects assigned yet.</td></tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
+    </div>
+  </div>
+</div>
+{% endblock %}

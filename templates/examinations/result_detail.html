@@ -1,0 +1,63 @@
+{% extends "base.html" %}
+{% block title %}Marksheet{% endblock %}
+{% block page_heading %}Statement of Marks{% endblock %}
+
+{% block content %}
+<div class="srms-card p-4">
+  <div class="d-flex justify-content-between align-items-start mb-4 border-bottom pb-3">
+    <div>
+      <h2 class="h5 fw-bold mb-1">{{ institution_name }}</h2>
+      <div class="text-muted small">{{ result.examination.name }} ({{ result.examination.get_exam_type_display }}) &bull; {{ result.examination.academic_year.name }}</div>
+    </div>
+    <button type="button" class="btn btn-sm btn-outline-secondary no-print" data-print-page>
+      <i class="bi bi-printer me-1"></i> Print Marksheet
+    </button>
+  </div>
+
+  <div class="row g-2 small mb-4">
+    <div class="col-md-4"><strong>Student:</strong> {{ result.student.full_name }}</div>
+    <div class="col-md-4"><strong>Register No:</strong> {{ result.student.register_number }}</div>
+    <div class="col-md-4"><strong>Programme:</strong> {{ result.student.programme.name }} (Sem {{ result.examination.semester_number }})</div>
+  </div>
+
+  <div class="table-responsive mb-4">
+    <table class="table table-bordered table-srms mb-0">
+      <thead>
+        <tr>
+          <th>Subject Code</th>
+          <th>Subject Name</th>
+          <th>Max Marks</th>
+          <th>Marks Obtained</th>
+          <th>Grade</th>
+          <th>Result</th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for m in marks_list %}
+        <tr>
+          <th>{{ m.subject.code }}</th>
+          <td>{{ m.subject.name }}</td>
+          <td>{{ m.max_marks }}</td>
+          <td>{{ m.marks_obtained }}</td>
+          <td>{{ m.grade }}</td>
+          <td>
+            <span class="badge bg-{% if m.result_status == 'PASS' %}success{% else %}danger{% endif %}">
+              {{ m.get_result_status_display }}
+            </span>
+          </td>
+        </tr>
+        {% endfor %}
+      </tbody>
+      <tfoot>
+        <tr class="table-light fw-bold">
+          <td colspan="2">Total / Overall</td>
+          <td>{{ result.total_max_marks }}</td>
+          <td>{{ result.total_marks_obtained }} ({{ result.percentage }}%)</td>
+          <td>{{ result.overall_grade }}</td>
+          <td>{{ result.get_result_status_display }}</td>
+        </tr>
+      </tfoot>
+    </table>
+  </div>
+</div>
+{% endblock %}

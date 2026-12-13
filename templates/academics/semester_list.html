@@ -1,0 +1,64 @@
+{% extends "base.html" %}
+{% block title %}Semesters{% endblock %}
+{% block page_heading %}Semesters{% endblock %}
+
+{% block content %}
+<div class="srms-card p-4">
+  <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3">
+    <search>
+      <form method="get" class="d-flex gap-2">
+        <select name="academic_year" class="form-select form-select-sm" style="width: 200px;">
+          <option value="">All Academic Years</option>
+          {% for y in academic_years %}
+            <option value="{{ y.pk }}" {% if selected_year == y.pk|stringformat:"s" %}selected{% endif %}>{{ y.name }}</option>
+          {% endfor %}
+        </select>
+        <button type="submit" class="btn btn-sm btn-navy">Filter</button>
+      </form>
+    </search>
+    {% if nav_flags.can_manage_academics %}
+      <a href="{% url 'academics:semester_create' %}" class="btn btn-sm btn-accent">
+        <i class="bi bi-plus-lg me-1"></i> Add Semester
+      </a>
+    {% endif %}
+  </div>
+  <div class="table-responsive">
+    <table class="table table-hover table-srms mb-0">
+      <thead>
+        <tr>
+          <th>Academic Year</th>
+          <th>Semester #</th>
+          <th>Name</th>
+          <th>Level Scope</th>
+          <th>Dates</th>
+          <th>Status</th>
+          <th class="text-end">Actions</th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for s in page_obj %}
+        <tr>
+          <td>{{ s.academic_year.name }}</td>
+          <td>Sem {{ s.semester_number }}</td>
+          <th>{{ s.name }}</th>
+          <td><span class="badge bg-info-subtle text-info-emphasis">{{ s.get_academic_level_display }}</span></td>
+          <td>{{ s.start_date|default:"—" }} to {{ s.end_date|default:"—" }}</td>
+          <td>
+            {% if s.is_current %}<span class="badge bg-primary">Current</span>{% endif %}
+            {% if s.is_active %}<span class="badge bg-success-subtle text-success-emphasis">Active</span>{% else %}<span class="badge bg-secondary">Inactive</span>{% endif %}
+          </td>
+          <td class="text-end">
+            {% if nav_flags.can_manage_academics %}
+              <a href="{% url 'academics:semester_edit' s.pk %}" class="btn btn-sm btn-outline-primary">Edit</a>
+            {% endif %}
+          </td>
+        </tr>
+        {% empty %}
+        <tr><td colspan="7" class="text-center text-muted py-4">No semesters found.</td></tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+  {% include "includes/pagination.html" %}
+</div>
+{% endblock %}

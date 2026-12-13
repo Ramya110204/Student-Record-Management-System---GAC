@@ -1,0 +1,69 @@
+{% extends "base.html" %}
+{% block title %}Faculty{% endblock %}
+{% block page_heading %}Faculty Directory{% endblock %}
+
+{% block content %}
+<div class="srms-card p-4">
+  <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3">
+    <search>
+      <form method="get" class="d-flex flex-wrap gap-2">
+        <input type="search" name="q" value="{{ filters.q }}" class="form-control form-control-sm" placeholder="Search name, employee ID..." style="width: 220px;">
+        <select name="department" class="form-select form-select-sm" style="width: 200px;">
+          <option value="">All Departments</option>
+          {% for d in departments %}
+            <option value="{{ d.pk }}" {% if filters.department == d.pk|stringformat:"s" %}selected{% endif %}>{{ d.display_short_name }}</option>
+          {% endfor %}
+        </select>
+        <button type="submit" class="btn btn-sm btn-navy">Filter</button>
+      </form>
+    </search>
+    <div class="d-flex gap-2">
+      <a href="{% url 'faculty:assignment_create' %}" class="btn btn-sm btn-outline-primary">Assign Subject</a>
+      {% if nav_flags.can_manage_faculty %}
+        <a href="{% url 'faculty:create' %}" class="btn btn-sm btn-accent"><i class="bi bi-plus-lg me-1"></i> Add Faculty</a>
+      {% endif %}
+    </div>
+  </div>
+
+  <div class="table-responsive">
+    <table class="table table-hover table-srms mb-0">
+      <thead>
+        <tr>
+          <th>Employee ID</th>
+          <th>Name</th>
+          <th>Department</th>
+          <th>Designation</th>
+          <th>Email</th>
+          <th>Phone</th>
+          <th class="text-end">Actions</th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for f in page_obj %}
+        <tr>
+          <th><a href="{% url 'faculty:detail' f.pk %}" class="text-decoration-none">{{ f.employee_id }}</a></th>
+          <td>{{ f.full_name }}</td>
+          <td>{{ f.department.display_short_name }}</td>
+          <td>{{ f.designation }}</td>
+          <td>{{ f.email }}</td>
+          <td>{{ f.phone|default:"—" }}</td>
+          <td class="text-end text-nowrap">
+            <a href="{% url 'faculty:detail' f.pk %}" class="btn btn-sm btn-outline-secondary">Subjects</a>
+            {% if nav_flags.can_manage_faculty %}
+              <a href="{% url 'faculty:edit' f.pk %}" class="btn btn-sm btn-outline-primary">Edit</a>
+              <form method="post" action="{% url 'faculty:delete' f.pk %}" class="d-inline" data-confirm="Archive faculty '{{ f.full_name }}'?" data-confirm-title="Archive Faculty">
+                {% csrf_token %}
+                <button type="submit" class="btn btn-sm btn-outline-danger">Archive</button>
+              </form>
+            {% endif %}
+          </td>
+        </tr>
+        {% empty %}
+        <tr><td colspan="7" class="text-center text-muted py-4">No faculty records found.</td></tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+  {% include "includes/pagination.html" %}
+</div>
+{% endblock %}

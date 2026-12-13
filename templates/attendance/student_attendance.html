@@ -1,0 +1,62 @@
+{% extends "base.html" %}
+{% block title %}My Attendance{% endblock %}
+{% block page_heading %}My Attendance Summary{% endblock %}
+
+{% block content %}
+<div class="srms-card p-4 mb-4">
+  <div class="d-flex flex-wrap justify-content-between align-items-center mb-3">
+    <div>
+      <h2 class="h5 fw-bold mb-0">{{ student.full_name }} ({{ student.register_number }})</h2>
+      <div class="small text-muted">{{ student.programme.name }} | Semester {{ student.current_semester }}</div>
+    </div>
+    <div class="text-end">
+      <span class="fs-4 fw-bold me-2">{{ summary.percentage }}%</span>
+      <span class="badge bg-{{ summary.indicator.badge }}">{{ summary.indicator.label }}</span>
+    </div>
+  </div>
+  <div class="table-responsive">
+    <table class="table table-sm table-srms mb-0">
+      <thead><tr><th>Subject</th><th>Present</th><th>Absent</th><th>On Duty</th><th>Leave</th><th>Conducted</th><th>%</th><th>Status</th></tr></thead>
+      <tbody>
+        {% for row in summary.subjects %}
+        <tr>
+          <th>{{ row.subject__code }} - {{ row.subject__name }}</th>
+          <td>{{ row.present }}</td>
+          <td>{{ row.absent }}</td>
+          <td>{{ row.on_duty }}</td>
+          <td>{{ row.leave }}</td>
+          <td>{{ row.total }}</td>
+          <td>{{ row.percentage }}%</td>
+          <td><span class="badge bg-{{ row.indicator.badge }}">{{ row.indicator.label }}</span></td>
+        </tr>
+        {% empty %}
+        <tr><td colspan="8" class="text-center text-muted py-3">No attendance records available yet.</td></tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</div>
+
+<div class="srms-card p-4">
+  <h2 class="h6 fw-bold mb-3">Daily Attendance Log</h2>
+  <div class="table-responsive">
+    <table class="table table-hover table-srms mb-0">
+      <thead><tr><th>Date</th><th>Subject</th><th>Semester</th><th>Status</th><th>Remarks</th></tr></thead>
+      <tbody>
+        {% for rec in page_obj %}
+        <tr>
+          <td>{{ rec.date }}</td>
+          <th>{{ rec.subject.code }} - {{ rec.subject.name }}</th>
+          <td>Sem {{ rec.semester_number }}</td>
+          <td>{{ rec.get_status_display }}</td>
+          <td>{{ rec.remarks|default:"—" }}</td>
+        </tr>
+        {% empty %}
+        <tr><td colspan="5" class="text-center text-muted py-3">No logs found.</td></tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+  {% include "includes/pagination.html" %}
+</div>
+{% endblock %}

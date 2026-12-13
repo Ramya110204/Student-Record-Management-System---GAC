@@ -1,0 +1,49 @@
+{% extends "base.html" %}
+{% block title %}{{ subject.code }}{% endblock %}
+{% block page_heading %}{{ subject.code }} - {{ subject.name }}{% endblock %}
+
+{% block content %}
+<div class="row g-4">
+  <div class="col-lg-4">
+    <div class="srms-card p-4">
+      <span class="badge bg-navy mb-2">{{ subject.code }}</span>
+      <h2 class="h5 fw-bold">{{ subject.name }}</h2>
+      <p class="small text-muted">{{ subject.description|default:"No description available." }}</p>
+      <dl class="row small mb-0">
+        <dt class="col-5 text-muted">Department</dt>
+        <dd class="col-7">{{ subject.primary_department.name }}</dd>
+        <dt class="col-5 text-muted">Level</dt>
+        <dd class="col-7">{{ subject.get_academic_level_display }}</dd>
+        <dt class="col-5 text-muted">Default Credits</dt>
+        <dd class="col-7">{{ subject.default_credits }}</dd>
+        <dt class="col-5 text-muted">Type</dt>
+        <dd class="col-7">{{ subject.get_subject_type_display }}</dd>
+      </dl>
+    </div>
+  </div>
+  <div class="col-lg-8">
+    <div class="srms-card p-4">
+      <h2 class="h6 fw-bold mb-3">Allocated Programmes ({{ allocations|length }})</h2>
+      <div class="table-responsive">
+        <table class="table table-sm table-srms mb-0">
+          <thead><tr><th>Programme</th><th>Department</th><th>Academic Year</th><th>Semester</th><th>Credits</th><th>Type</th></tr></thead>
+          <tbody>
+            {% for a in allocations %}
+            <tr>
+              <th>{{ a.programme.name }}</th>
+              <td>{{ a.programme.department.display_short_name }}</td>
+              <td>{{ a.academic_year.name }}</td>
+              <td>Sem {{ a.semester_number }}</td>
+              <td>{{ a.credits }}</td>
+              <td>{{ a.get_subject_type_display }}</td>
+            </tr>
+            {% empty %}
+            <tr><td colspan="6" class="text-muted text-center py-3">Not allocated to any programme yet.</td></tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
+    </div>
+  </div>
+</div>
+{% endblock %}

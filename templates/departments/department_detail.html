@@ -1,0 +1,69 @@
+{% extends "base.html" %}
+{% block title %}{{ department.name }}{% endblock %}
+{% block page_heading %}{{ department.name }}{% endblock %}
+
+{% block content %}
+<div class="row g-4">
+  <div class="col-lg-4">
+    <div class="srms-card p-4">
+      <div class="d-flex justify-content-between align-items-start mb-3">
+        <span class="badge bg-navy fs-6">{{ department.code }}</span>
+        {% if nav_flags.can_manage_departments %}
+          <a href="{% url 'departments:edit' department.pk %}" class="btn btn-sm btn-outline-primary">Edit</a>
+        {% endif %}
+      </div>
+      <h2 class="h5 fw-bold">{{ department.name }}</h2>
+      <p class="text-muted small">{{ department.description|default:"Arts and Science Academic Department." }}</p>
+      <dl class="row small mb-0">
+        <dt class="col-5 text-muted">Short Name</dt>
+        <dd class="col-7">{{ department.display_short_name }}</dd>
+        <dt class="col-5 text-muted">Head (HOD)</dt>
+        <dd class="col-7">{% if department.head %}{{ department.head.get_full_name|default:department.head.username }}{% else %}Not assigned{% endif %}</dd>
+      </dl>
+    </div>
+  </div>
+  <div class="col-lg-8">
+    <div class="srms-card p-4 mb-4">
+      <h2 class="h6 fw-bold mb-3">Offered Programmes ({{ programmes|length }})</h2>
+      <div class="table-responsive">
+        <table class="table table-sm table-srms mb-0">
+          <thead><tr><th>Code</th><th>Programme</th><th>Level</th><th>Duration</th></tr></thead>
+          <tbody>
+            {% for p in programmes %}
+            <tr>
+              <th>{{ p.code }}</th>
+              <td><a href="{% url 'programmes:detail' p.pk %}" class="text-decoration-none">{{ p.name }}</a></td>
+              <td><span class="badge bg-info-subtle text-info-emphasis">{{ p.academic_level }}</span></td>
+              <td>{{ p.duration_years }} yrs / {{ p.total_semesters }} sems</td>
+            </tr>
+            {% empty %}
+            <tr><td colspan="4" class="text-muted">No programmes yet.</td></tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
+    </div>
+
+    <div class="srms-card p-4">
+      <h2 class="h6 fw-bold mb-3">Department Faculty ({{ faculty_members|length }})</h2>
+      <div class="table-responsive">
+        <table class="table table-sm table-srms mb-0">
+          <thead><tr><th>Employee ID</th><th>Name</th><th>Designation</th><th>Email</th></tr></thead>
+          <tbody>
+            {% for f in faculty_members %}
+            <tr>
+              <th>{{ f.employee_id }}</th>
+              <td>{{ f.full_name }}</td>
+              <td>{{ f.designation }}</td>
+              <td>{{ f.email }}</td>
+            </tr>
+            {% empty %}
+            <tr><td colspan="4" class="text-muted">No faculty members assigned.</td></tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
+    </div>
+  </div>
+</div>
+{% endblock %}

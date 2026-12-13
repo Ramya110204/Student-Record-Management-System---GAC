@@ -1,0 +1,53 @@
+{% extends "base.html" %}
+{% block title %}My Results{% endblock %}
+{% block page_heading %}Published Examination Results{% endblock %}
+
+{% block content %}
+<div class="srms-card p-4 mb-4">
+  <h2 class="h6 fw-bold mb-3">Semester Result Summary ({{ student.register_number }})</h2>
+  <div class="table-responsive">
+    <table class="table table-hover table-srms mb-0">
+      <thead><tr><th>Examination</th><th>Academic Year</th><th>Semester</th><th>Marks</th><th>Percentage</th><th>Grade</th><th>Status</th><th></th></tr></thead>
+      <tbody>
+        {% for r in results %}
+        <tr>
+          <th>{{ r.examination.name }}</th>
+          <td>{{ r.examination.academic_year.name }}</td>
+          <td>Sem {{ r.examination.semester_number }}</td>
+          <td>{{ r.total_marks_obtained }} / {{ r.total_max_marks }}</td>
+          <td>{{ r.percentage }}%</td>
+          <td><span class="badge bg-primary">{{ r.overall_grade }}</span></td>
+          <td><span class="badge bg-{% if r.result_status == 'PASS' %}success{% else %}danger{% endif %}">{{ r.get_result_status_display }}</span></td>
+          <td><a href="{% url 'examinations:result_detail' r.pk %}" class="btn btn-sm btn-outline-secondary">Print / View</a></td>
+        </tr>
+        {% empty %}
+        <tr><td colspan="8" class="text-center text-muted py-4">No published examination results yet.</td></tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</div>
+
+<div class="srms-card p-4">
+  <h2 class="h6 fw-bold mb-3">Subject-wise Published Marks</h2>
+  <div class="table-responsive">
+    <table class="table table-sm table-srms mb-0">
+      <thead><tr><th>Examination</th><th>Subject</th><th>Marks Obtained</th><th>Max Marks</th><th>Grade</th><th>Status</th></tr></thead>
+      <tbody>
+        {% for m in marks_list %}
+        <tr>
+          <td>{{ m.examination.name }}</td>
+          <th>{{ m.subject.code }} - {{ m.subject.name }}</th>
+          <td>{{ m.marks_obtained }}</td>
+          <td>{{ m.max_marks }}</td>
+          <td>{{ m.grade }}</td>
+          <td><span class="badge bg-{% if m.result_status == 'PASS' %}success{% else %}danger{% endif %}">{{ m.get_result_status_display }}</span></td>
+        </tr>
+        {% empty %}
+        <tr><td colspan="6" class="text-center text-muted py-3">No published subject marks available.</td></tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</div>
+{% endblock %}

@@ -1,0 +1,85 @@
+{% extends "base.html" %}
+{% block title %}Curriculum{% endblock %}
+{% block page_heading %}Programme Curriculum Management{% endblock %}
+
+{% block content %}
+<div class="srms-card p-4">
+  <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3">
+    <search>
+      <form method="get" class="d-flex flex-wrap gap-2">
+        <input type="search" name="q" value="{{ filters.q }}" class="form-control form-control-sm" placeholder="Search subject/programme..." style="width: 210px;">
+        <select name="department" class="form-select form-select-sm" style="width: 185px;">
+          <option value="">All Departments</option>
+          {% for d in departments %}
+            <option value="{{ d.pk }}" {% if filters.department == d.pk|stringformat:"s" %}selected{% endif %}>{{ d.display_short_name }}</option>
+          {% endfor %}
+        </select>
+        <select name="programme" class="form-select form-select-sm" style="width: 200px;">
+          <option value="">All Programmes</option>
+          {% for p in programmes %}
+            <option value="{{ p.pk }}" {% if filters.programme == p.pk|stringformat:"s" %}selected{% endif %}>{{ p.name }}</option>
+          {% endfor %}
+        </select>
+        <select name="academic_year" class="form-select form-select-sm" style="width: 145px;">
+          <option value="">All Years</option>
+          {% for y in academic_years %}
+            <option value="{{ y.pk }}" {% if filters.academic_year == y.pk|stringformat:"s" %}selected{% endif %}>{{ y.name }}</option>
+          {% endfor %}
+        </select>
+        <button type="submit" class="btn btn-sm btn-navy">Filter</button>
+      </form>
+    </search>
+    {% if nav_flags.can_manage_curriculum %}
+      <a href="{% url 'curriculum:curriculum_create' %}" class="btn btn-sm btn-accent">
+        <i class="bi bi-plus-lg me-1"></i> Allocate Subject
+      </a>
+    {% endif %}
+  </div>
+
+  <div class="table-responsive" tabindex="0" role="region" aria-label="Curriculum allocations">
+    <table class="table table-hover table-srms mb-0">
+      <thead>
+        <tr>
+          <th>Programme</th>
+          <th>Department</th>
+          <th>Level</th>
+          <th>Semester</th>
+          <th>Subject Code</th>
+          <th>Subject Name</th>
+          <th>Academic Year</th>
+          <th>Credits</th>
+          <th>Type</th>
+          <th class="text-end">Actions</th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for item in page_obj %}
+        <tr>
+          <th>{{ item.programme.name }}</th>
+          <td>{{ item.programme.department.display_short_name }}</td>
+          <td><span class="badge bg-info-subtle text-info-emphasis">{{ item.programme.academic_level }}</span></td>
+          <td>Sem {{ item.semester_number }}</td>
+          <td><span class="badge bg-navy">{{ item.subject.code }}</span></td>
+          <td>{{ item.subject.name }}</td>
+          <td>{{ item.academic_year.name }}</td>
+          <td>{{ item.credits }}</td>
+          <td>{{ item.get_subject_type_display }}</td>
+          <td class="text-end text-nowrap">
+            {% if nav_flags.can_manage_curriculum %}
+              <a href="{% url 'curriculum:curriculum_edit' item.pk %}" class="btn btn-sm btn-outline-primary">Edit</a>
+              <form method="post" action="{% url 'curriculum:curriculum_delete' item.pk %}" class="d-inline" data-confirm="Remove '{{ item.subject.code }}' from {{ item.programme.name }}?" data-confirm-title="Remove Allocation">
+                {% csrf_token %}
+                <button type="submit" class="btn btn-sm btn-outline-danger">Remove</button>
+              </form>
+            {% endif %}
+          </td>
+        </tr>
+        {% empty %}
+        <tr><td colspan="10" class="text-center text-muted py-4">No curriculum allocations found.</td></tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+  {% include "includes/pagination.html" %}
+</div>
+{% endblock %}

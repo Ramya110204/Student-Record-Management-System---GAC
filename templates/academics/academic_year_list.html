@@ -1,0 +1,66 @@
+{% extends "base.html" %}
+{% block title %}Academic Years{% endblock %}
+{% block page_heading %}Academic Years{% endblock %}
+
+{% block content %}
+<div class="srms-card p-4">
+  <div class="d-flex justify-content-between align-items-center mb-3">
+    <h2 class="h6 fw-bold mb-0">Configured Academic Years</h2>
+    {% if nav_flags.can_manage_academics %}
+      <a href="{% url 'academics:year_create' %}" class="btn btn-sm btn-accent">
+        <i class="bi bi-plus-lg me-1"></i> Add Academic Year
+      </a>
+    {% endif %}
+  </div>
+  <div class="table-responsive">
+    <table class="table table-hover table-srms mb-0">
+      <thead>
+        <tr>
+          <th>Academic Year</th>
+          <th>Start Date</th>
+          <th>End Date</th>
+          <th>Current</th>
+          <th>Status</th>
+          <th class="text-end">Actions</th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for y in academic_years %}
+        <tr>
+          <th>{{ y.name }}</th>
+          <td>{{ y.start_date }}</td>
+          <td>{{ y.end_date }}</td>
+          <td>
+            {% if y.is_current %}
+              <span class="badge bg-primary">Current Year</span>
+            {% else %}
+              <span class="text-muted small">—</span>
+            {% endif %}
+          </td>
+          <td>
+            {% if y.is_active %}
+              <span class="badge bg-success-subtle text-success-emphasis">Active</span>
+            {% else %}
+              <span class="badge bg-secondary-subtle text-secondary-emphasis">Inactive</span>
+            {% endif %}
+          </td>
+          <td class="text-end text-nowrap">
+            {% if nav_flags.can_manage_academics %}
+              {% if not y.is_current %}
+                <form method="post" action="{% url 'academics:year_set_current' y.pk %}" class="d-inline">
+                  {% csrf_token %}
+                  <button type="submit" class="btn btn-sm btn-outline-success">Set Current</button>
+                </form>
+              {% endif %}
+              <a href="{% url 'academics:year_edit' y.pk %}" class="btn btn-sm btn-outline-primary">Edit</a>
+            {% endif %}
+          </td>
+        </tr>
+        {% empty %}
+        <tr><td colspan="6" class="text-center text-muted py-4">No academic years configured.</td></tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</div>
+{% endblock %}

@@ -1,0 +1,88 @@
+{% extends "base.html" %}
+{% block title %}Examinations{% endblock %}
+{% block page_heading %}Examinations{% endblock %}
+
+{% block content %}
+<div class="srms-card p-4">
+  <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3">
+    <search>
+      <form method="get" class="d-flex flex-wrap gap-2">
+        <select name="programme" class="form-select form-select-sm" style="width: 210px;">
+          <option value="">All Programmes</option>
+          {% for p in programmes %}
+            <option value="{{ p.pk }}" {% if filters.programme == p.pk|stringformat:"s" %}selected{% endif %}>{{ p.name }}</option>
+          {% endfor %}
+        </select>
+        <select name="exam_type" class="form-select form-select-sm" style="width: 175px;">
+          <option value="">All Exam Types</option>
+          {% for val, label in exam_types %}
+            <option value="{{ val }}" {% if filters.exam_type == val %}selected{% endif %}>{{ label }}</option>
+          {% endfor %}
+        </select>
+        <select name="academic_year" class="form-select form-select-sm" style="width: 145px;">
+          <option value="">All Years</option>
+          {% for y in academic_years %}
+            <option value="{{ y.pk }}" {% if filters.academic_year == y.pk|stringformat:"s" %}selected{% endif %}>{{ y.name }}</option>
+          {% endfor %}
+        </select>
+        <button type="submit" class="btn btn-sm btn-navy">Filter</button>
+      </form>
+    </search>
+    <div class="d-flex gap-2">
+      {% if nav_flags.can_manage_exams %}
+        <a href="{% url 'examinations:grading_rules' %}" class="btn btn-sm btn-outline-primary">Grading Rules</a>
+        <a href="{% url 'examinations:create' %}" class="btn btn-sm btn-accent"><i class="bi bi-plus-lg me-1"></i> Create Exam</a>
+      {% endif %}
+    </div>
+  </div>
+
+  <div class="table-responsive">
+    <table class="table table-hover table-srms mb-0">
+      <thead>
+        <tr>
+          <th>Examination Name</th>
+          <th>Type</th>
+          <th>Programme</th>
+          <th>Semester</th>
+          <th>Year</th>
+          <th>Exam Date</th>
+          <th>Publication</th>
+          <th class="text-end">Actions</th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for e in page_obj %}
+        <tr>
+          <th>{{ e.name }}</th>
+          <td>{{ e.get_exam_type_display }}</td>
+          <td>{{ e.programme.name }}</td>
+          <td>Sem {{ e.semester_number }}</td>
+          <td>{{ e.academic_year.name }}</td>
+          <td>{{ e.exam_date|default:"—" }}</td>
+          <td>
+            {% if e.is_published %}
+              <span class="badge bg-success">Published</span>
+            {% else %}
+              <span class="badge bg-warning-subtle text-warning-emphasis">Draft</span>
+            {% endif %}
+          </td>
+          <td class="text-end text-nowrap">
+            <a href="{% url 'examinations:enter_marks' e.pk %}" class="btn btn-sm btn-outline-primary">Enter Marks</a>
+            {% if nav_flags.can_publish_results %}
+              <a href="{% url 'examinations:edit' e.pk %}" class="btn btn-sm btn-outline-secondary">Edit</a>
+              <form method="post" action="{% url 'examinations:publish' e.pk %}" class="d-inline" data-confirm="Publish results for '{{ e.name }}'? Published results become visible to students." data-confirm-title="Publish Results">
+                {% csrf_token %}
+                <button type="submit" class="btn btn-sm btn-success">Publish</button>
+              </form>
+            {% endif %}
+          </td>
+        </tr>
+        {% empty %}
+        <tr><td colspan="8" class="text-center text-muted py-4">No examinations found.</td></tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+  {% include "includes/pagination.html" %}
+</div>
+{% endblock %}

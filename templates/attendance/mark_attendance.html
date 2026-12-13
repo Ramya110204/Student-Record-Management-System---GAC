@@ -1,0 +1,81 @@
+{% extends "base.html" %}
+{% block title %}Mark Attendance{% endblock %}
+{% block page_heading %}Mark Daily Attendance{% endblock %}
+
+{% block content %}
+<div class="srms-card p-4 mb-4">
+  <form method="get" class="row g-3 align-items-end">
+    <div class="col-md-7">
+      <label for="{{ session_form.curriculum.id_for_label }}" class="form-label fw-medium">Subject &amp; Programme</label>
+      {{ session_form.curriculum }}
+    </div>
+    <div class="col-md-3">
+      <label for="{{ session_form.date.id_for_label }}" class="form-label fw-medium">Class Date</label>
+      {{ session_form.date }}
+    </div>
+    <div class="col-md-2">
+      <button type="submit" class="btn btn-navy w-100">Load Roster</button>
+    </div>
+  </form>
+</div>
+
+{% if selected_curriculum %}
+<div class="srms-card p-4">
+  <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3">
+    <div>
+      <h2 class="h6 fw-bold mb-0">{{ selected_curriculum.subject.code }} - {{ selected_curriculum.subject.name }}</h2>
+      <div class="small text-muted">{{ selected_curriculum.programme.name }} | Sem {{ selected_curriculum.semester_number }} | Date: {{ selected_date }}</div>
+    </div>
+    <div class="btn-group btn-group-sm" role="group" aria-label="Quick mark all">
+      <button type="button" class="btn btn-outline-success" data-mark-all-status="PRESENT">All Present</button>
+      <button type="button" class="btn btn-outline-danger" data-mark-all-status="ABSENT">All Absent</button>
+    </div>
+  </div>
+
+  <form method="post">
+    {% csrf_token %}
+    <input type="hidden" name="curriculum_id" value="{{ selected_curriculum.pk }}">
+    <input type="hidden" name="date" value="{{ selected_date|date:'Y-m-d' }}">
+
+    <div class="table-responsive">
+      <table class="table table-hover table-srms">
+        <thead>
+          <tr>
+            <th>Register No</th>
+            <th>Student Name</th>
+            <th style="width: 180px;">Attendance Status</th>
+            <th>Remarks</th>
+          </tr>
+        </thead>
+        <tbody>
+          {% for row in roster %}
+          <tr>
+            <th>{{ row.student.register_number }}</th>
+            <td>
+              {{ row.student.full_name }}
+              {% if row.already_marked %}<span class="badge bg-info-subtle text-info-emphasis ms-1">Marked</span>{% endif %}
+            </td>
+            <td>
+              <select name="status_{{ row.student.pk }}" class="form-select form-select-sm attendance-status-select">
+                {% for val, label in status_choices %}
+                  <option value="{{ val }}" {% if row.status == val %}selected{% endif %}>{{ label }}</option>
+                {% endfor %}
+              </select>
+            </td>
+            <td>
+              <input type="text" name="remarks_{{ row.student.pk }}" value="{{ row.remarks }}" class="form-control form-control-sm" placeholder="Optional note">
+            </td>
+          </tr>
+          {% empty %}
+          <tr><td colspan="4" class="text-center text-muted py-4">No active students found in this programme &amp; semester.</td></tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+    {% if roster %}
+      <button type="submit" class="btn btn-accent mt-2"><i class="bi bi-check2-circle me-1"></i> Save Attendance</button>
+    {% endif %}
+  </form>
+</div>
+{% endif %}
+{% endblock %}

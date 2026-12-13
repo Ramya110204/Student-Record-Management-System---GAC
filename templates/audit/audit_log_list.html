@@ -1,0 +1,75 @@
+{% extends "base.html" %}
+{% block title %}Audit Logs{% endblock %}
+{% block page_heading %}Security &amp; Academic Audit Logs{% endblock %}
+
+{% block content %}
+<div class="srms-card p-4">
+  <search class="mb-3 d-block">
+    <form method="get" class="row g-2 align-items-end">
+      <div class="col-md-3">
+        <label for="audQ" class="form-label small text-muted mb-1">Search</label>
+        <input id="audQ" type="search" name="q" value="{{ filters.q }}" class="form-control form-control-sm" placeholder="Actor, object, IP...">
+      </div>
+      <div class="col-md-2">
+        <label for="audAct" class="form-label small text-muted mb-1">Action</label>
+        <select id="audAct" name="action" class="form-select form-select-sm">
+          <option value="">All Actions</option>
+          {% for val, label in action_choices %}
+            <option value="{{ val }}" {% if filters.action == val %}selected{% endif %}>{{ label }}</option>
+          {% endfor %}
+        </select>
+      </div>
+      <div class="col-md-2">
+        <label for="audMod" class="form-label small text-muted mb-1">Model</label>
+        <select id="audMod" name="model_name" class="form-select form-select-sm">
+          <option value="">All Models</option>
+          {% for m in distinct_models %}
+            <option value="{{ m }}" {% if filters.model_name == m %}selected{% endif %}>{{ m }}</option>
+          {% endfor %}
+        </select>
+      </div>
+      <div class="col-md-2">
+        <label for="audFrom" class="form-label small text-muted mb-1">From</label>
+        <input id="audFrom" type="date" name="date_from" value="{{ filters.date_from }}" class="form-control form-control-sm">
+      </div>
+      <div class="col-md-2">
+        <label for="audTo" class="form-label small text-muted mb-1">To</label>
+        <input id="audTo" type="date" name="date_to" value="{{ filters.date_to }}" class="form-control form-control-sm">
+      </div>
+      <div class="col-md-1">
+        <button type="submit" class="btn btn-sm btn-navy w-100">Filter</button>
+      </div>
+    </form>
+  </search>
+
+  <div class="table-responsive">
+    <table class="table table-sm table-hover table-srms mb-0">
+      <thead>
+        <tr>
+          <th>Timestamp</th>
+          <th>Actor</th>
+          <th>Action</th>
+          <th>Resource</th>
+          <th>Details</th>
+          <th>IP Address</th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for log in page_obj %}
+        <tr>
+          <td class="text-nowrap">{{ log.created_at|date:"Y-m-d H:i:s" }}</td>
+          <th>{{ log.actor_username|default:"System" }}</th>
+          <td><span class="badge bg-secondary-subtle text-secondary-emphasis">{{ log.get_action_display }}</span></td>
+          <td>{{ log.model_name }} {% if log.object_id %}#{{ log.object_id }}{% endif %}</td>
+          <td>{{ log.object_repr }}</td>
+          <td>{{ log.ip_address|default:"—" }}</td>
+        </tr>
+        {% empty %}
+        <tr><td colspan="6" class="text-center text-muted py-4">No audit log entries recorded.</td></tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+  {% include "includes/pagination.html" %}
+</div>
+{% endblock %}

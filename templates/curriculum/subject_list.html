@@ -1,0 +1,88 @@
+{% extends "base.html" %}
+{% block title %}Subjects{% endblock %}
+{% block page_heading %}Subject Catalogue{% endblock %}
+
+{% block content %}
+<div class="srms-card p-4">
+  <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3">
+    <search>
+      <form method="get" class="d-flex flex-wrap gap-2">
+        <input type="search" name="q" value="{{ filters.q }}" class="form-control form-control-sm" placeholder="Search code or name..." style="width: 210px;">
+        <select name="department" class="form-select form-select-sm" style="width: 190px;">
+          <option value="">All Departments</option>
+          {% for d in departments %}
+            <option value="{{ d.pk }}" {% if filters.department == d.pk|stringformat:"s" %}selected{% endif %}>{{ d.display_short_name }}</option>
+          {% endfor %}
+        </select>
+        <select name="subject_type" class="form-select form-select-sm" style="width: 150px;">
+          <option value="">All Types</option>
+          {% for val, label in type_choices %}
+            <option value="{{ val }}" {% if filters.subject_type == val %}selected{% endif %}>{{ label }}</option>
+          {% endfor %}
+        </select>
+        <select name="level" class="form-select form-select-sm" style="width: 140px;">
+          <option value="">All Levels</option>
+          {% for val, label in level_choices %}
+            <option value="{{ val }}" {% if filters.level == val %}selected{% endif %}>{{ label }}</option>
+          {% endfor %}
+        </select>
+        <button type="submit" class="btn btn-sm btn-navy">Filter</button>
+      </form>
+    </search>
+    {% if nav_flags.can_manage_subjects %}
+      <a href="{% url 'curriculum:subject_create' %}" class="btn btn-sm btn-accent">
+        <i class="bi bi-plus-lg me-1"></i> Add Subject
+      </a>
+    {% endif %}
+  </div>
+
+  <div class="table-responsive" tabindex="0" role="region" aria-label="Subjects catalogue">
+    <table class="table table-hover table-srms mb-0">
+      <thead>
+        <tr>
+          <th>Code</th>
+          <th>Subject Name</th>
+          <th>Department</th>
+          <th>Level</th>
+          <th>Type</th>
+          <th>Credits</th>
+          <th>Status</th>
+          <th class="text-end">Actions</th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for s in page_obj %}
+        <tr>
+          <th><span class="badge bg-navy">{{ s.code }}</span></th>
+          <td><a href="{% url 'curriculum:subject_detail' s.pk %}" class="fw-semibold text-decoration-none">{{ s.name }}</a></td>
+          <td>{{ s.primary_department.display_short_name }}</td>
+          <td>{{ s.get_academic_level_display }}</td>
+          <td><span class="badge bg-secondary-subtle text-secondary-emphasis">{{ s.get_subject_type_display }}</span></td>
+          <td>{{ s.default_credits }}</td>
+          <td>
+            {% if s.is_active %}
+              <span class="badge bg-success-subtle text-success-emphasis">Active</span>
+            {% else %}
+              <span class="badge bg-secondary">Inactive</span>
+            {% endif %}
+          </td>
+          <td class="text-end text-nowrap">
+            <a href="{% url 'curriculum:subject_detail' s.pk %}" class="btn btn-sm btn-outline-secondary">Allocations</a>
+            {% if nav_flags.can_manage_subjects %}
+              <a href="{% url 'curriculum:subject_edit' s.pk %}" class="btn btn-sm btn-outline-primary">Edit</a>
+              <form method="post" action="{% url 'curriculum:subject_delete' s.pk %}" class="d-inline" data-confirm="Archive subject '{{ s.name }}'?" data-confirm-title="Archive Subject">
+                {% csrf_token %}
+                <button type="submit" class="btn btn-sm btn-outline-danger">Archive</button>
+              </form>
+            {% endif %}
+          </td>
+        </tr>
+        {% empty %}
+        <tr><td colspan="8" class="text-center text-muted py-4">No subjects found.</td></tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+  {% include "includes/pagination.html" %}
+</div>
+{% endblock %}
