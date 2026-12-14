@@ -144,6 +144,14 @@ class ExaminationsAndReportsTests(TestCase):
 
     def test_reports_and_exports_csv_xlsx_pdf(self):
         self.client.force_login(self.admin)
+        self.student.student_status = Student.StudentStatus.GRADUATED
+        self.student.save(update_fields=["student_status"])
+        html_resp = self.client.get(
+            reverse("reports:reports"),
+            {"report_type": "student_master"},
+        )
+        self.assertEqual(html_resp.status_code, 200)
+        self.assertContains(html_resp, "Sem 1")
         for fmt, expected_ct in [
             ("csv", "text/csv"),
             ("xlsx", "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"),

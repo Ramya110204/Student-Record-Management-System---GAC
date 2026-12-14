@@ -393,7 +393,7 @@ def build_report_dataset(report_type: str, user, filters: dict) -> tuple[str, li
             s.academic_level,
             s.department.display_short_name,
             s.programme.name,
-            "—" if s.student_status == Student.StudentStatus.GRADUATED else f"Sem {s.current_semester}",
+            f"Sem {s.current_semester}",
             s.graduation_batch if s.student_status == Student.StudentStatus.GRADUATED else s.academic_year.name,
             s.get_student_status_display(),
         ]
