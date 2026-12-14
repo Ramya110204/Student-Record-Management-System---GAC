@@ -22,7 +22,12 @@
       <dl class="row small mb-0">
         <dt class="col-5 text-muted">Department</dt><dd class="col-7">{{ student.department.name }}</dd>
         <dt class="col-5 text-muted">Academic Level</dt><dd class="col-7">{{ student.get_academic_level_display }}</dd>
+        {% if student.student_status == 'GRADUATED' %}
+        <dt class="col-5 text-muted">Batch</dt><dd class="col-7 fw-medium">{{ student.graduation_batch }}</dd>
+        <dt class="col-5 text-muted">Semester</dt><dd class="col-7">Semester {{ student.current_semester }} / {{ student.programme.total_semesters }}</dd>
+        {% else %}
         <dt class="col-5 text-muted">Current Sem</dt><dd class="col-7">Semester {{ student.current_semester }} / {{ student.programme.total_semesters }}</dd>
+        {% endif %}
         <dt class="col-5 text-muted">Academic Year</dt><dd class="col-7">{{ student.academic_year.name }}</dd>
         <dt class="col-5 text-muted">Admission No</dt><dd class="col-7">{{ student.admission_number }}</dd>
         <dt class="col-5 text-muted">Admission Date</dt><dd class="col-7">{{ student.admission_date }}</dd>

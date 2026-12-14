@@ -154,8 +154,8 @@
           <td>{{ s.department.display_short_name }}</td>
           <td>{{ s.programme.name }}</td>
           <td><span class="badge bg-info-subtle text-info-emphasis">{{ s.academic_level }}</span></td>
-          <td>Sem {{ s.current_semester }}</td>
-          <td><span class="badge bg-success-subtle text-success-emphasis">{{ s.get_student_status_display }}</span></td>
+          <td>{% if s.student_status == 'GRADUATED' %}<span class="text-muted">—</span>{% else %}Sem {{ s.current_semester }}{% endif %}</td>
+          <td><span class="badge bg-{% if s.student_status == 'ACTIVE' %}success{% elif s.student_status == 'GRADUATED' %}primary{% else %}warning{% endif %}-subtle text-{% if s.student_status == 'ACTIVE' %}success{% elif s.student_status == 'GRADUATED' %}primary{% else %}warning{% endif %}-emphasis">{{ s.get_student_status_display }}</span></td>
         </tr>
         {% empty %}
         <tr><td colspan="7" class="text-center text-muted py-3">No students recorded yet.</td></tr>

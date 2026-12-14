@@ -4,7 +4,8 @@ from django.test import TestCase
 from django.urls import reverse
 
 from apps.accounts.models import User
-from apps.academics.models import AcademicYear
+from apps.academics.models import AcademicYear, Semester
+from apps.audit.models import AuditLog
 from apps.curriculum.models import Curriculum, Subject, SubjectType
 from apps.departments.models import Department
 from apps.programmes.models import Programme
@@ -116,3 +117,48 @@ class AcademicsAndCurriculumTests(TestCase):
         )
         with self.assertRaises(ValidationError):
             bad_year.full_clean()
+
+    def test_semester_delete_on_list_page(self):
+        sem = Semester.objects.create(
+            academic_year=self.year,
+            semester_number=1,
+            name="Semester I",
+        )
+        list_resp = self.client.get(reverse("academics:semester_list"))
+        self.assertEqual(list_resp.status_code, 200)
+        self.assertContains(list_resp, reverse("academics:semester_delete", args=[sem.pk]))
+        self.assertContains(list_resp, "Delete")
+
+        # GET request is not allowed on delete endpoint
+        get_del = self.client.get(reverse("academics:semester_delete", args=[sem.pk]))
+        self.assertEqual(get_del.status_code, 405)
+
+        # Faculty cannot delete semesters
+        faculty_user = User.objects.create_user(
+            username="fac_acad",
+            email="fac_acad@college.edu",
+            password="StrongPass!123",
+            role=User.Role.FACULTY,
+        )
+        self.client.force_login(faculty_user)
+        forbid_resp = self.client.post(reverse("academics:semester_delete", args=[sem.pk]))
+        self.assertEqual(forbid_resp.status_code, 403)
+        self.assertTrue(Semester.objects.filter(pk=sem.pk).exists())
+
+        # Admin can delete semester and audit log is recorded
+        self.client.force_login(self.admin)
+        del_resp = self.client.post(
+            reverse("academics:semester_delete", args=[sem.pk]),
+            {"academic_year": str(self.year.pk)},
+        )
+        self.assertRedirects(
+            del_resp, f"{reverse('academics:semester_list')}?academic_year={self.year.pk}"
+        )
+        self.assertFalse(Semester.objects.filter(pk=sem.pk).exists())
+        self.assertTrue(
+            AuditLog.objects.filter(
+                model_name="Semester",
+                action=AuditLog.Action.DELETE,
+                object_id=str(sem.pk),
+            ).exists()
+        )

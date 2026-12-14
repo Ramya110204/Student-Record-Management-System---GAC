@@ -116,6 +116,14 @@ class InteractiveDashboardTests(TestCase):
         self.assertEqual(search_resp.context["total_count"], 1)
         self.assertContains(search_resp, "24BSCCS001")
 
+        # Graduated student list hides the Semester filter and Sem column and shows Batch column
+        grad_resp = self.client.get(reverse("students:list"), {"status": "GRADUATED"})
+        self.assertEqual(grad_resp.status_code, 200)
+        self.assertNotContains(grad_resp, "sort=semester")
+        self.assertNotContains(grad_resp, "Sem 4")
+        self.assertNotContains(grad_resp, "Batch / Graduated")
+        self.assertContains(grad_resp, "2023-2025")
+
         # Sorting & invalid query param resilience
         sorted_resp = self.client.get(
             reverse("students:list"),

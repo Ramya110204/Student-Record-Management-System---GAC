@@ -52,6 +52,7 @@ class StudentForm(forms.ModelForm):
             "admission_type",
             "study_status",
             "student_status",
+            "graduation_year",
         ]
         widgets = {
             "student_id": forms.TextInput(attrs={"class": "form-control", "placeholder": "Auto-generated if blank"}),
@@ -78,6 +79,9 @@ class StudentForm(forms.ModelForm):
             "admission_type": forms.Select(attrs={"class": "form-select"}),
             "study_status": forms.Select(attrs={"class": "form-select"}),
             "student_status": forms.Select(attrs={"class": "form-select"}),
+            "graduation_year": forms.NumberInput(
+                attrs={"class": "form-control", "min": 2000, "max": 2100, "placeholder": "Auto (e.g. 2025)"}
+            ),
         }
 
     def __init__(self, *args, **kwargs):
@@ -92,6 +96,8 @@ class StudentForm(forms.ModelForm):
             is_deleted=False, is_active=True
         ).select_related("department").order_by("academic_level", "name")
         self.fields["academic_year"].queryset = AcademicYear.objects.filter(is_active=True)
+        self.fields["current_semester"].min_value = 1
+        self.fields["current_semester"].widget.attrs.update({"min": 1, "max": 12})
 
         if self.instance and self.instance.pk:
             self.fields["create_user_account"].initial = bool(self.instance.user_id)
@@ -101,7 +107,11 @@ class StudentForm(forms.ModelForm):
         programme = cleaned.get("programme")
         academic_year = cleaned.get("academic_year")
 
-        if programme and academic_year:
+        if programme and academic_year and (
+            not cleaned.get("student_id")
+            or not cleaned.get("register_number")
+            or not cleaned.get("admission_number")
+        ):
             generated = generate_student_identifiers(programme, academic_year)
             if not cleaned.get("student_id"):
                 cleaned["student_id"] = generated["student_id"]

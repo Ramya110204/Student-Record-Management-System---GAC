@@ -32,7 +32,7 @@
       <legend class="h6 fw-bold border-bottom pb-2 mb-3">Academic Details &amp; Portal Account</legend>
       <div class="row g-3">
         {% for field in student_form %}
-          {% if field.name in "admission_number,admission_date,academic_year,academic_level,department,programme,current_semester,admission_type,study_status,student_status,create_user_account,portal_password" %}
+          {% if field.name in "admission_number,admission_date,academic_year,academic_level,department,programme,current_semester,admission_type,study_status,student_status,graduation_year,create_user_account,portal_password" %}
             <div class="col-md-4">
               {% if field.field.widget.input_type == 'checkbox' %}
                 <div class="form-check mt-4">

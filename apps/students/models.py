@@ -126,6 +126,12 @@ class Student(models.Model):
         default=StudentStatus.ACTIVE,
         db_index=True,
     )
+    graduation_year = models.PositiveSmallIntegerField(
+        null=True,
+        blank=True,
+        db_index=True,
+        help_text="Optional override for completion year (defaults to admission year + programme duration).",
+    )
     is_deleted = models.BooleanField(default=False, db_index=True)
     created_at = models.DateTimeField(auto_now_add=True)
     updated_at = models.DateTimeField(auto_now=True)
@@ -144,6 +150,25 @@ class Student(models.Model):
     @property
     def full_name(self) -> str:
         return f"{self.first_name} {self.last_name}".strip()
+
+    @property
+    def batch_start_year(self) -> int:
+        if self.academic_year_id and self.academic_year.name[:4].isdigit():
+            return int(self.academic_year.name[:4])
+        if self.admission_date:
+            return self.admission_date.year
+        return timezone.localdate().year
+
+    @property
+    def effective_graduation_year(self) -> int:
+        if self.graduation_year:
+            return self.graduation_year
+        duration = self.programme.duration_years if self.programme_id else 3
+        return self.batch_start_year + duration
+
+    @property
+    def graduation_batch(self) -> str:
+        return f"{self.batch_start_year}-{self.effective_graduation_year}"
 
     def clean(self) -> None:
         super().clean()

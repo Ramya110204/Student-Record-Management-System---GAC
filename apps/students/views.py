@@ -338,12 +338,35 @@ def student_edit(request, pk: int):
     guardian_form = GuardianForm(request.POST or None, instance=guardian_instance, prefix="guardian")
 
     if request.method == "POST":
+        prev_sem = student.current_semester
+        prev_year_id = student.academic_year_id
+        prev_prog_id = student.programme_id
         if student_form.is_valid() and guardian_form.is_valid():
             with transaction.atomic():
                 student = student_form.save()
                 guardian = guardian_form.save(commit=False)
                 guardian.student = student
                 guardian.save()
+                has_current_enrollment = StudentEnrollment.objects.filter(
+                    student=student,
+                    programme=student.programme,
+                    academic_year=student.academic_year,
+                    semester_number=student.current_semester,
+                ).exists()
+                if (
+                    not has_current_enrollment
+                    or student.current_semester != prev_sem
+                    or student.academic_year_id != prev_year_id
+                    or student.programme_id != prev_prog_id
+                    or student.student_status == Student.StudentStatus.GRADUATED
+                ):
+                    enroll_student_in_semester(
+                        student=student,
+                        academic_year=student.academic_year,
+                        semester_number=student.current_semester,
+                        actor=request.user,
+                        request=request,
+                    )
                 log_audit_event(
                     action=AuditLog.Action.UPDATE,
                     model_name="Student",

@@ -12,7 +12,7 @@ from apps.curriculum.models import Curriculum, Subject, SubjectType
 from apps.departments.models import Department
 from apps.faculty.models import Faculty, FacultySubjectAssignment
 from apps.programmes.models import Programme
-from apps.students.models import Guardian, Student
+from apps.students.models import Guardian, Student, StudentEnrollment
 from apps.students.services import enroll_student_in_semester, promote_student_semester
 
 
@@ -259,3 +259,89 @@ class StudentsAndAttendanceTests(TestCase):
             {"curriculum": other_curr.pk, "date": "2025-08-10"},
         )
         self.assertEqual(denied_resp.status_code, 404)
+
+    def test_student_edit_stores_and_displays_semester_and_enrollment(self):
+        self.client.force_login(self.admin)
+        student = Student.objects.create(
+            student_id="STULAK001",
+            register_number="25MCA002",
+            first_name="Divya",
+            last_name="Lakshmi",
+            date_of_birth=date(2004, 2, 24),
+            gender=Student.Gender.FEMALE,
+            email="divya.lakshmi@student.college.edu",
+            mobile_number="9840010001",
+            address="12 College Road",
+            city="Chennai",
+            state="Tamil Nadu",
+            pin_code="600001",
+            admission_number="ADM002",
+            admission_date=date(2024, 6, 15),
+            academic_year=self.year,
+            academic_level=Programme.AcademicLevel.PG,
+            department=self.dept,
+            programme=self.prog,
+            current_semester=1,
+            student_status=Student.StudentStatus.GRADUATED,
+            graduation_year=2025,
+        )
+        Guardian.objects.create(
+            student=student,
+            guardian_name="Parent of Divya",
+            relationship=Guardian.Relationship.FATHER,
+            mobile_number="9840010001",
+            address="12 College Road",
+        )
+
+        resp = self.client.post(
+            reverse("students:edit", args=[student.pk]),
+            {
+                "student_id": student.student_id,
+                "register_number": student.register_number,
+                "first_name": student.first_name,
+                "last_name": student.last_name,
+                "date_of_birth": "2004-02-24",
+                "gender": student.gender,
+                "email": student.email,
+                "mobile_number": student.mobile_number,
+                "address": student.address,
+                "city": student.city,
+                "state": student.state,
+                "pin_code": student.pin_code,
+                "admission_number": student.admission_number,
+                "admission_date": "2024-06-15",
+                "academic_year": self.year.pk,
+                "academic_level": student.academic_level,
+                "department": self.dept.pk,
+                "programme": self.prog.pk,
+                "current_semester": 2,
+                "admission_type": student.admission_type,
+                "study_status": student.study_status,
+                "student_status": Student.StudentStatus.GRADUATED,
+                "graduation_year": 2025,
+                "guardian-guardian_name": "Parent of Divya",
+                "guardian-relationship": Guardian.Relationship.FATHER,
+                "guardian-mobile_number": "9840010001",
+                "guardian-email": "",
+                "guardian-address": "12 College Road",
+            },
+        )
+        self.assertRedirects(resp, reverse("students:detail", args=[student.pk]))
+        student.refresh_from_db()
+        self.assertEqual(student.current_semester, 2)
+        self.assertTrue(
+            StudentEnrollment.objects.filter(
+                student=student,
+                programme=self.prog,
+                academic_year=self.year,
+                semester_number=2,
+                status=StudentEnrollment.Status.COMPLETED,
+            ).exists()
+        )
+
+        list_resp = self.client.get(reverse("students:list"))
+        self.assertContains(list_resp, "Sem 2")
+
+        detail_resp = self.client.get(reverse("students:detail", args=[student.pk]))
+        self.assertContains(detail_resp, "Semester 2 / 2")
+        self.assertContains(detail_resp, "2025-2025")

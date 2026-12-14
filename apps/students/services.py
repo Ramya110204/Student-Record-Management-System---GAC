@@ -60,6 +60,11 @@ def enroll_student_in_semester(
             is_active=True,
         ).first()
 
+    desired_status = (
+        StudentEnrollment.Status.COMPLETED
+        if student.student_status == Student.StudentStatus.GRADUATED
+        else StudentEnrollment.Status.ENROLLED
+    )
     enrollment, created = StudentEnrollment.objects.get_or_create(
         student=student,
         programme=student.programme,
@@ -67,10 +72,28 @@ def enroll_student_in_semester(
         semester_number=semester_number,
         defaults={
             "semester": semester,
-            "status": StudentEnrollment.Status.ENROLLED,
+            "status": desired_status,
         },
     )
+    if not created:
+        update_fields = []
+        if enrollment.semester_id is None and semester is not None:
+            enrollment.semester = semester
+            update_fields.append("semester")
+        if (
+            student.student_status == Student.StudentStatus.GRADUATED
+            and enrollment.status == StudentEnrollment.Status.ENROLLED
+        ):
+            enrollment.status = StudentEnrollment.Status.COMPLETED
+            update_fields.append("status")
+        if update_fields:
+            enrollment.save(update_fields=update_fields)
 
+    subj_status = (
+        SubjectEnrollment.Status.COMPLETED
+        if student.student_status == Student.StudentStatus.GRADUATED
+        else SubjectEnrollment.Status.ACTIVE
+    )
     curriculum_qs = Curriculum.objects.filter(
         programme=student.programme,
         academic_year=academic_year,
@@ -82,7 +105,7 @@ def enroll_student_in_semester(
             student_enrollment=enrollment,
             student=student,
             curriculum=item,
-            defaults={"status": SubjectEnrollment.Status.ACTIVE},
+            defaults={"status": subj_status},
         )
 
     if student.current_semester != semester_number:
@@ -126,7 +149,9 @@ def promote_student_semester(
 
     if current_sem >= student.programme.total_semesters:
         student.student_status = Student.StudentStatus.GRADUATED
-        student.save(update_fields=["student_status", "updated_at"])
+        if not student.graduation_year:
+            student.graduation_year = student.effective_graduation_year
+        student.save(update_fields=["student_status", "graduation_year", "updated_at"])
         StudentEnrollment.objects.filter(
             student=student,
             programme=student.programme,

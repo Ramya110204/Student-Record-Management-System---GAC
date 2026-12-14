@@ -65,10 +65,12 @@
           {% endfor %}
         </select>
       </div>
+      {% if filters.status != 'GRADUATED' %}
       <div class="col-md-1">
         <label for="stuSem" class="form-label small text-muted mb-1">Sem</label>
         <input id="stuSem" type="number" name="semester" value="{{ filters.semester }}" min="1" max="12" class="form-control form-control-sm" placeholder="All">
       </div>
+      {% endif %}
       <div class="col-md-1">
         <label for="stuYear" class="form-label small text-muted mb-1">Year</label>
         <select id="stuYear" name="academic_year" class="form-select form-select-sm">
@@ -136,14 +138,16 @@
               Level {% if sort.field == 'level' %}<i class="bi bi-caret-{% if sort.dir == 'asc' %}up{% else %}down{% endif %}-fill"></i>{% endif %}
             </a>
           </th>
+          {% if filters.status != 'GRADUATED' %}
           <th>
             <a href="?{{ sort.query_prefix }}sort=semester&dir={% if sort.field == 'semester' %}{{ sort.next_dir }}{% else %}asc{% endif %}" class="sort-link">
               Sem {% if sort.field == 'semester' %}<i class="bi bi-caret-{% if sort.dir == 'asc' %}up{% else %}down{% endif %}-fill"></i>{% endif %}
             </a>
           </th>
+          {% endif %}
           <th>
             <a href="?{{ sort.query_prefix }}sort=year&dir={% if sort.field == 'year' %}{{ sort.next_dir }}{% else %}asc{% endif %}" class="sort-link">
-              Year {% if sort.field == 'year' %}<i class="bi bi-caret-{% if sort.dir == 'asc' %}up{% else %}down{% endif %}-fill"></i>{% endif %}
+              {% if filters.status == 'GRADUATED' %}Batch{% else %}Year{% endif %} {% if sort.field == 'year' %}<i class="bi bi-caret-{% if sort.dir == 'asc' %}up{% else %}down{% endif %}-fill"></i>{% endif %}
             </a>
           </th>
           <th>
@@ -164,8 +168,10 @@
           <td>{{ s.department.display_short_name }}</td>
           <td>{{ s.programme.name }}</td>
           <td><span class="badge bg-info-subtle text-info-emphasis">{{ s.academic_level }}</span></td>
+          {% if filters.status != 'GRADUATED' %}
           <td>Sem {{ s.current_semester }}</td>
-          <td class="text-nowrap">{{ s.academic_year.name }}</td>
+          {% endif %}
+          <td class="text-nowrap">{% if s.student_status == 'GRADUATED' %}{{ s.graduation_batch }}{% else %}{{ s.academic_year.name }}{% endif %}</td>
           <td>
             <span class="badge bg-{% if s.student_status == 'ACTIVE' %}success{% elif s.student_status == 'GRADUATED' %}primary{% else %}warning{% endif %}-subtle text-{% if s.student_status == 'ACTIVE' %}success{% elif s.student_status == 'GRADUATED' %}primary{% else %}warning{% endif %}-emphasis">
               {{ s.get_student_status_display }}
@@ -184,7 +190,7 @@
         </tr>
         {% empty %}
         <tr>
-          <td colspan="11" class="text-center py-5">
+          <td colspan="{% if filters.status == 'GRADUATED' %}10{% else %}11{% endif %}" class="text-center py-5">
             <div class="text-muted mb-2"><i class="bi bi-people fs-2 d-block mb-1"></i>No students match your current search or filters.</div>
             {% if active_filters %}
               <a href="{% url 'students:list' %}" class="btn btn-sm btn-outline-primary">Clear All Filters</a>

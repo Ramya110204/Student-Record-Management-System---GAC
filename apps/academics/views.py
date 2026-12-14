@@ -1,7 +1,9 @@
 from django.contrib import messages
 from django.core.paginator import Paginator
 from django.db import transaction
+from django.db.models import ProtectedError
 from django.shortcuts import get_object_or_404, redirect, render
+from django.urls import reverse
 from django.views.decorators.http import require_POST
 
 from apps.academics.forms import AcademicYearForm, SemesterForm
@@ -89,8 +91,10 @@ def semester_list(request):
     """List semesters with optional academic year filter."""
     qs = Semester.objects.select_related("academic_year").all()
     year_id = request.GET.get("academic_year", "").strip()
-    if year_id:
-        qs = qs.filter(academic_year_id=year_id)
+    if year_id.isdigit():
+        qs = qs.filter(academic_year_id=int(year_id))
+    else:
+        year_id = ""
 
     paginator = Paginator(qs, 20)
     page_obj = paginator.get_page(request.GET.get("page"))
@@ -149,3 +153,32 @@ def semester_edit(request, pk: int):
         "academics/semester_form.html",
         {"form": form, "title": f"Edit {sem}"},
     )
+
+
+@role_required(*ADMIN_ROLES)
+@require_POST
+def semester_delete(request, pk: int):
+    """Delete an existing semester."""
+    sem = get_object_or_404(Semester, pk=pk)
+    sem_pk = str(sem.pk)
+    sem_repr = str(sem)
+    next_year = request.POST.get("academic_year", "").strip()
+    try:
+        sem.delete()
+    except ProtectedError:
+        messages.error(
+            request,
+            f"Cannot delete '{sem_repr}' because related academic records depend on it.",
+        )
+    else:
+        log_audit_event(
+            action=AuditLog.Action.DELETE,
+            model_name="Semester",
+            object_id=sem_pk,
+            object_repr=sem_repr,
+            request=request,
+        )
+        messages.success(request, f"Semester '{sem_repr}' deleted.")
+    if next_year.isdigit():
+        return redirect(f"{reverse('academics:semester_list')}?academic_year={next_year}")
+    return redirect("academics:semester_list")
