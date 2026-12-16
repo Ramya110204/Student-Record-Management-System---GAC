@@ -8,7 +8,7 @@ from django.db.models.functions import Concat
 from django.shortcuts import get_object_or_404, redirect, render
 from django.views.decorators.http import require_POST
 
-from apps.accounts.permissions import ADMIN_ROLES, STAFF_ROLES, role_required
+from apps.accounts.permissions import FACULTY_AND_ADMIN_ROLES, STAFF_ROLES, role_required
 from apps.academics.models import AcademicYear
 from apps.attendance.services import get_student_attendance_summary
 from apps.audit.models import AuditLog
@@ -276,7 +276,7 @@ def student_detail(request, pk: int):
     )
 
 
-@role_required(*ADMIN_ROLES)
+@role_required(*FACULTY_AND_ADMIN_ROLES)
 def student_create(request):
     """Create a new student along with guardian details and initial semester enrolment."""
     student_form = StudentForm(request.POST or None, request.FILES or None)
@@ -321,10 +321,14 @@ def student_create(request):
     )
 
 
-@role_required(*ADMIN_ROLES)
+@role_required(*FACULTY_AND_ADMIN_ROLES)
 def student_edit(request, pk: int):
     """Edit student and guardian records."""
-    student = get_object_or_404(Student, pk=pk, is_deleted=False)
+    student = get_object_or_404(
+        Student.objects.select_related("department", "programme", "academic_year", "user"),
+        pk=pk,
+        is_deleted=False,
+    )
     guardian_instance, _ = Guardian.objects.get_or_create(
         student=student,
         defaults={
@@ -390,7 +394,7 @@ def student_edit(request, pk: int):
     )
 
 
-@role_required(*ADMIN_ROLES)
+@role_required(*FACULTY_AND_ADMIN_ROLES)
 @require_POST
 def student_delete(request, pk: int):
     """Soft-delete (archive) a student record while preserving academic history."""
@@ -407,7 +411,7 @@ def student_delete(request, pk: int):
         object_repr=str(student),
         request=request,
     )
-    messages.success(request, f"Student '{student.full_name}' archived.")
+    messages.success(request, f"Student '{student.full_name}' removed.")
     return redirect("students:list")
 
 
@@ -429,10 +433,14 @@ def enrollment_list(request):
     prog_id = request.GET.get("programme", "").strip()
     query = request.GET.get("q", "").strip()
 
-    if year_id:
-        qs = qs.filter(academic_year_id=year_id)
-    if prog_id:
-        qs = qs.filter(programme_id=prog_id)
+    if year_id.isdigit():
+        qs = qs.filter(academic_year_id=int(year_id))
+    else:
+        year_id = ""
+    if prog_id.isdigit():
+        qs = qs.filter(programme_id=int(prog_id))
+    else:
+        prog_id = ""
     if query:
         qs = qs.filter(
             Q(student__register_number__icontains=query)
@@ -455,7 +463,7 @@ def enrollment_list(request):
     )
 
 
-@role_required(*ADMIN_ROLES)
+@role_required(*FACULTY_AND_ADMIN_ROLES)
 def enrollment_create(request):
     """Enroll a student into a semester and automatically link curriculum subjects."""
     form = EnrollmentForm(request.POST or None)
@@ -477,7 +485,7 @@ def enrollment_create(request):
     )
 
 
-@role_required(*ADMIN_ROLES)
+@role_required(*FACULTY_AND_ADMIN_ROLES)
 @require_POST
 def student_promote(request, pk: int):
     """Promote a student to the next semester or mark them Graduated."""

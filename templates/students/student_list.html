@@ -181,9 +181,9 @@
             <a href="{% url 'students:detail' s.pk %}" class="btn btn-sm btn-outline-secondary">Profile</a>
             {% if nav_flags.can_manage_students %}
               <a href="{% url 'students:edit' s.pk %}" class="btn btn-sm btn-outline-primary">Edit</a>
-              <form method="post" action="{% url 'students:delete' s.pk %}" class="d-inline" data-confirm="Archive student '{{ s.full_name }}' ({{ s.register_number }})?" data-confirm-title="Archive Student">
+              <form method="post" action="{% url 'students:delete' s.pk %}" class="d-inline" data-confirm="Remove student '{{ s.full_name }}' ({{ s.register_number }})?" data-confirm-title="Remove Student">
                 {% csrf_token %}
-                <button type="submit" class="btn btn-sm btn-outline-danger">Archive</button>
+                <button type="submit" class="btn btn-sm btn-outline-danger">Remove</button>
               </form>
             {% endif %}
           </td>

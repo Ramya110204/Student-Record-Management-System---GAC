@@ -6,9 +6,15 @@
 <div class="srms-card p-4">
   <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3">
     <search>
-      <form method="get" class="d-flex gap-2">
+      <form method="get" class="d-flex flex-wrap gap-2">
         <input type="search" name="q" value="{{ query }}" class="form-control form-control-sm" placeholder="Search department..." style="width: 240px;">
-        <button type="submit" class="btn btn-sm btn-navy">Search</button>
+        <select name="status" class="form-select form-select-sm" style="width: 150px;">
+          <option value="">All Statuses</option>
+          <option value="active" {% if status == 'active' %}selected{% endif %}>Active Only</option>
+          <option value="inactive" {% if status == 'inactive' %}selected{% endif %}>Inactive Only</option>
+          <option value="archived" {% if status == 'archived' %}selected{% endif %}>Archived Only</option>
+        </select>
+        <button type="submit" class="btn btn-sm btn-navy">Filter</button>
       </form>
     </search>
     {% if nav_flags.can_manage_departments %}
@@ -36,7 +42,7 @@
         {% for d in page_obj %}
         <tr>
           <th><span class="badge bg-navy">{{ d.code }}</span></th>
-          <td><a href="{% url 'departments:detail' d.pk %}" class="fw-semibold text-decoration-none">{{ d.name }}</a></td>
+          <td>{% if d.is_deleted %}<span class="fw-semibold text-muted">{{ d.name }}</span>{% else %}<a href="{% url 'departments:detail' d.pk %}" class="fw-semibold text-decoration-none">{{ d.name }}</a>{% endif %}</td>
           <td>{% if d.head %}{{ d.head.get_full_name|default:d.head.username }}{% else %}—{% endif %}</td>
           <td>{{ d.programme_count }}</td>
           <td>
@@ -46,20 +52,31 @@
           </td>
           <td>{{ d.faculty_count }}</td>
           <td>
-            {% if d.is_active %}
+            {% if d.is_deleted %}
+              <span class="badge bg-danger-subtle text-danger-emphasis">Archived</span>
+            {% elif d.is_active %}
               <span class="badge bg-success-subtle text-success-emphasis">Active</span>
             {% else %}
               <span class="badge bg-secondary-subtle text-secondary-emphasis">Inactive</span>
             {% endif %}
           </td>
           <td class="text-end text-nowrap">
-            <a href="{% url 'departments:detail' d.pk %}" class="btn btn-sm btn-outline-secondary">View</a>
+            {% if not d.is_deleted %}
+              <a href="{% url 'departments:detail' d.pk %}" class="btn btn-sm btn-outline-secondary">View</a>
+            {% endif %}
             {% if nav_flags.can_manage_departments %}
-              <a href="{% url 'departments:edit' d.pk %}" class="btn btn-sm btn-outline-primary">Edit</a>
-              <form method="post" action="{% url 'departments:delete' d.pk %}" class="d-inline" data-confirm="Archive department '{{ d.name }}'?" data-confirm-title="Archive Department">
-                {% csrf_token %}
-                <button type="submit" class="btn btn-sm btn-outline-danger">Archive</button>
-              </form>
+              {% if d.is_deleted %}
+                <form method="post" action="{% url 'departments:restore' d.pk %}" class="d-inline" data-confirm="Restore archived department '{{ d.name }}'?" data-confirm-title="Restore Department">
+                  {% csrf_token %}
+                  <button type="submit" class="btn btn-sm btn-outline-success">Restore</button>
+                </form>
+              {% else %}
+                <a href="{% url 'departments:edit' d.pk %}" class="btn btn-sm btn-outline-primary">Edit</a>
+                <form method="post" action="{% url 'departments:delete' d.pk %}" class="d-inline" data-confirm="Archive department '{{ d.name }}'?" data-confirm-title="Archive Department">
+                  {% csrf_token %}
+                  <button type="submit" class="btn btn-sm btn-outline-danger">Archive</button>
+                </form>
+              {% endif %}
             {% endif %}
           </td>
         </tr>

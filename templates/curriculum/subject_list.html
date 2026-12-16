@@ -26,6 +26,12 @@
             <option value="{{ val }}" {% if filters.level == val %}selected{% endif %}>{{ label }}</option>
           {% endfor %}
         </select>
+        <select name="status" class="form-select form-select-sm" style="width: 145px;">
+          <option value="">All Statuses</option>
+          <option value="active" {% if filters.status == 'active' %}selected{% endif %}>Active Only</option>
+          <option value="inactive" {% if filters.status == 'inactive' %}selected{% endif %}>Inactive Only</option>
+          <option value="archived" {% if filters.status == 'archived' %}selected{% endif %}>Archived Only</option>
+        </select>
         <button type="submit" class="btn btn-sm btn-navy">Filter</button>
       </form>
     </search>
@@ -54,26 +60,37 @@
         {% for s in page_obj %}
         <tr>
           <th><span class="badge bg-navy">{{ s.code }}</span></th>
-          <td><a href="{% url 'curriculum:subject_detail' s.pk %}" class="fw-semibold text-decoration-none">{{ s.name }}</a></td>
+          <td>{% if s.is_deleted %}<span class="fw-semibold text-muted">{{ s.name }}</span>{% else %}<a href="{% url 'curriculum:subject_detail' s.pk %}" class="fw-semibold text-decoration-none">{{ s.name }}</a>{% endif %}</td>
           <td>{{ s.primary_department.display_short_name }}</td>
           <td>{{ s.get_academic_level_display }}</td>
           <td><span class="badge bg-secondary-subtle text-secondary-emphasis">{{ s.get_subject_type_display }}</span></td>
           <td>{{ s.default_credits }}</td>
           <td>
-            {% if s.is_active %}
+            {% if s.is_deleted %}
+              <span class="badge bg-danger-subtle text-danger-emphasis">Archived</span>
+            {% elif s.is_active %}
               <span class="badge bg-success-subtle text-success-emphasis">Active</span>
             {% else %}
               <span class="badge bg-secondary">Inactive</span>
             {% endif %}
           </td>
           <td class="text-end text-nowrap">
-            <a href="{% url 'curriculum:subject_detail' s.pk %}" class="btn btn-sm btn-outline-secondary">Allocations</a>
+            {% if not s.is_deleted %}
+              <a href="{% url 'curriculum:subject_detail' s.pk %}" class="btn btn-sm btn-outline-secondary">Allocations</a>
+            {% endif %}
             {% if nav_flags.can_manage_subjects %}
-              <a href="{% url 'curriculum:subject_edit' s.pk %}" class="btn btn-sm btn-outline-primary">Edit</a>
-              <form method="post" action="{% url 'curriculum:subject_delete' s.pk %}" class="d-inline" data-confirm="Archive subject '{{ s.name }}'?" data-confirm-title="Archive Subject">
-                {% csrf_token %}
-                <button type="submit" class="btn btn-sm btn-outline-danger">Archive</button>
-              </form>
+              {% if s.is_deleted %}
+                <form method="post" action="{% url 'curriculum:subject_restore' s.pk %}" class="d-inline" data-confirm="Restore archived subject '{{ s.name }}'?" data-confirm-title="Restore Subject">
+                  {% csrf_token %}
+                  <button type="submit" class="btn btn-sm btn-outline-success">Restore</button>
+                </form>
+              {% else %}
+                <a href="{% url 'curriculum:subject_edit' s.pk %}" class="btn btn-sm btn-outline-primary">Edit</a>
+                <form method="post" action="{% url 'curriculum:subject_delete' s.pk %}" class="d-inline" data-confirm="Archive subject '{{ s.name }}'?" data-confirm-title="Archive Subject">
+                  {% csrf_token %}
+                  <button type="submit" class="btn btn-sm btn-outline-danger">Archive</button>
+                </form>
+              {% endif %}
             {% endif %}
           </td>
         </tr>

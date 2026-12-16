@@ -8,7 +8,7 @@ from django.views.decorators.http import require_POST
 
 from apps.academics.forms import AcademicYearForm, SemesterForm
 from apps.academics.models import AcademicYear, Semester
-from apps.accounts.permissions import ADMIN_ROLES, STAFF_ROLES, role_required
+from apps.accounts.permissions import FACULTY_AND_ADMIN_ROLES, STAFF_ROLES, role_required
 from apps.audit.models import AuditLog
 from apps.audit.services import log_audit_event
 
@@ -20,7 +20,7 @@ def academic_year_list(request):
     return render(request, "academics/academic_year_list.html", {"academic_years": years})
 
 
-@role_required(*ADMIN_ROLES)
+@role_required(*FACULTY_AND_ADMIN_ROLES)
 def academic_year_create(request):
     """Create a new academic year."""
     form = AcademicYearForm(request.POST or None)
@@ -42,7 +42,7 @@ def academic_year_create(request):
     )
 
 
-@role_required(*ADMIN_ROLES)
+@role_required(*FACULTY_AND_ADMIN_ROLES)
 def academic_year_edit(request, pk: int):
     """Edit an academic year."""
     year = get_object_or_404(AcademicYear, pk=pk)
@@ -65,7 +65,7 @@ def academic_year_edit(request, pk: int):
     )
 
 
-@role_required(*ADMIN_ROLES)
+@role_required(*FACULTY_AND_ADMIN_ROLES)
 @require_POST
 def academic_year_set_current(request, pk: int):
     """Set a given academic year as the active current academic year."""
@@ -110,7 +110,7 @@ def semester_list(request):
     )
 
 
-@role_required(*ADMIN_ROLES)
+@role_required(*FACULTY_AND_ADMIN_ROLES)
 def semester_create(request):
     """Create a semester."""
     form = SemesterForm(request.POST or None)
@@ -132,7 +132,7 @@ def semester_create(request):
     )
 
 
-@role_required(*ADMIN_ROLES)
+@role_required(*FACULTY_AND_ADMIN_ROLES)
 def semester_edit(request, pk: int):
     """Edit an existing semester."""
     sem = get_object_or_404(Semester, pk=pk)
@@ -155,7 +155,7 @@ def semester_edit(request, pk: int):
     )
 
 
-@role_required(*ADMIN_ROLES)
+@role_required(*FACULTY_AND_ADMIN_ROLES)
 @require_POST
 def semester_delete(request, pk: int):
     """Delete an existing semester."""

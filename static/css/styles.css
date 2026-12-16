@@ -97,6 +97,20 @@ body {
   box-shadow: 0 4px 10px rgba(79, 70, 229, 0.35);
 }
 
+.srms-nav-logout {
+  background-color: rgba(239, 68, 68, 0.16);
+  border: 1px solid rgba(248, 113, 113, 0.35);
+  color: #fecaca;
+  font-weight: 600;
+}
+
+.srms-nav-logout:hover,
+.srms-nav-logout:focus-visible {
+  background-color: #dc2626;
+  border-color: #ef4444;
+  color: #ffffff;
+}
+
 /* Main workspace */
 .srms-main {
   flex: 1;

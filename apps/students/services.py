@@ -15,7 +15,7 @@ def generate_student_identifiers(programme, academic_year) -> dict[str, str]:
     """Generate unique student_id, register_number, and admission_number."""
     year_prefix = (academic_year.name[:4] if academic_year else "2026")
     short_year = year_prefix[-2:]
-    sys_setting = SystemSetting.objects.first()
+    sys_setting = SystemSetting.get_cached()
     prefix = sys_setting.register_number_prefix if sys_setting else "REG"
 
     prog_code = "".join(ch for ch in programme.code.upper() if ch.isalnum())[:6]
@@ -94,18 +94,26 @@ def enroll_student_in_semester(
         if student.student_status == Student.StudentStatus.GRADUATED
         else SubjectEnrollment.Status.ACTIVE
     )
-    curriculum_qs = Curriculum.objects.filter(
-        programme=student.programme,
-        academic_year=academic_year,
-        semester_number=semester_number,
-        is_active=True,
+    curriculum_ids = list(
+        Curriculum.objects.filter(
+            programme=student.programme,
+            academic_year=academic_year,
+            semester_number=semester_number,
+            is_active=True,
+        ).values_list("id", flat=True)
     )
-    for item in curriculum_qs:
-        SubjectEnrollment.objects.get_or_create(
-            student_enrollment=enrollment,
-            student=student,
-            curriculum=item,
-            defaults={"status": subj_status},
+    if curriculum_ids:
+        SubjectEnrollment.objects.bulk_create(
+            [
+                SubjectEnrollment(
+                    student_enrollment=enrollment,
+                    student=student,
+                    curriculum_id=cid,
+                    status=subj_status,
+                )
+                for cid in curriculum_ids
+            ],
+            ignore_conflicts=True,
         )
 
     if student.current_semester != semester_number:
@@ -190,23 +198,12 @@ def get_scoped_students_queryset(user: User):
         "academic_year",
         "user",
     )
-    if user.is_superuser or user.is_admin_level:
+    if user.is_superuser or user.is_admin_level or user.is_faculty:
         return qs
     if user.is_department_head:
         if user.department_id:
             return qs.filter(department_id=user.department_id)
         return qs.none()
-    if user.is_faculty:
-        faculty = getattr(user, "faculty_profile", None)
-        if not faculty:
-            return qs.none()
-        assigned_curricula = faculty.subject_assignments.filter(is_active=True).values_list(
-            "curriculum_id", flat=True
-        )
-        return qs.filter(
-            Q(subject_enrollments__curriculum_id__in=assigned_curricula)
-            | Q(department_id=faculty.department_id)
-        ).distinct()
     if user.is_student:
         return qs.filter(user_id=user.id)
     return qs.none()

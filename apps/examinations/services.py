@@ -1,6 +1,8 @@
 """Grading, marks calculation, and result publication services."""
 
 from decimal import Decimal, ROUND_HALF_UP
+from collections import defaultdict
+from django.core.cache import cache
 from django.db import transaction
 from django.utils import timezone
 
@@ -24,50 +26,71 @@ DEFAULT_GRADING_SCALE = [
 def ensure_default_grading_rules() -> None:
     """Populate default grading rules if none exist."""
     if not GradingRule.objects.exists():
-        for grade, min_p, max_p, gp, is_pass, desc in DEFAULT_GRADING_SCALE:
-            GradingRule.objects.create(
-                grade=grade,
-                min_percentage=min_p,
-                max_percentage=max_p,
-                grade_point=gp,
-                is_passing=is_pass,
-                description=desc,
-            )
+        GradingRule.objects.bulk_create(
+            [
+                GradingRule(
+                    grade=grade,
+                    min_percentage=min_p,
+                    max_percentage=max_p,
+                    grade_point=gp,
+                    is_passing=is_pass,
+                    description=desc,
+                )
+                for grade, min_p, max_p, gp, is_pass, desc in DEFAULT_GRADING_SCALE
+            ]
+        )
+        cache.delete("srms_grading_rules")
 
 
-def evaluate_percentage(percentage: Decimal) -> tuple[str, bool]:
-    """Resolve grade letter and passing status from configured GradingRule records."""
-    rules = list(GradingRule.objects.order_by("-min_percentage"))
-    if not rules:
-        ensure_default_grading_rules()
+def get_cached_grading_rules() -> list[GradingRule]:
+    """Return cached grading rules sorted descending by minimum percentage."""
+    rules = cache.get("srms_grading_rules")
+    if rules is None:
         rules = list(GradingRule.objects.order_by("-min_percentage"))
+        if not rules:
+            ensure_default_grading_rules()
+            rules = list(GradingRule.objects.order_by("-min_percentage"))
+        cache.set("srms_grading_rules", rules, timeout=300)
+    return rules
+
+
+def evaluate_percentage(percentage: Decimal, rules: list[GradingRule] | None = None) -> tuple[str, bool]:
+    """Resolve grade letter and passing status from configured GradingRule records."""
+    rules = rules if rules is not None else get_cached_grading_rules()
 
     for rule in rules:
         if rule.min_percentage <= percentage <= rule.max_percentage:
             return rule.grade, rule.is_passing
 
-    sys_setting = SystemSetting.objects.first()
+    sys_setting = SystemSetting.get_cached()
     pass_pct = sys_setting.pass_percentage if sys_setting else Decimal("40.00")
     if percentage >= pass_pct:
         return "P", True
     return "F", False
 
 
-def compute_marks_grade_and_status(marks_obj: Marks) -> tuple[str, str]:
+def compute_marks_grade_and_status(marks_obj: Marks, rules: list[GradingRule] | None = None) -> tuple[str, str]:
     """Compute subject grade and Pass/Fail status for a Marks entry."""
     if marks_obj.result_status == Marks.ResultStatus.ABSENT:
         return "AB", Marks.ResultStatus.FAIL
     pct = (Decimal(marks_obj.marks_obtained) / Decimal(marks_obj.max_marks)) * Decimal("100")
     pct = pct.quantize(Decimal("0.01"), rounding=ROUND_HALF_UP)
-    grade, is_pass = evaluate_percentage(pct)
+    grade, is_pass = evaluate_percentage(pct, rules=rules)
     status = Marks.ResultStatus.PASS if is_pass else Marks.ResultStatus.FAIL
     return grade, status
 
 
 @transaction.atomic
-def recompute_student_exam_result(examination: Examination, student) -> Result:
+def recompute_student_exam_result(
+    examination: Examination,
+    student,
+    marks_entries: list[Marks] | None = None,
+    rules: list[GradingRule] | None = None,
+) -> Result:
     """Aggregate subject marks into an overall Result record for a student."""
-    marks_entries = Marks.objects.filter(examination=examination, student=student)
+    if marks_entries is None:
+        marks_entries = list(Marks.objects.filter(examination=examination, student=student))
+
     total_max = sum((m.max_marks for m in marks_entries), Decimal("0.00"))
     total_obtained = sum((m.marks_obtained for m in marks_entries), Decimal("0.00"))
 
@@ -78,13 +101,14 @@ def recompute_student_exam_result(examination: Examination, student) -> Result:
     else:
         pct = Decimal("0.00")
 
-    overall_grade, _ = evaluate_percentage(pct)
-    has_failure = marks_entries.filter(
-        result_status__in=[Marks.ResultStatus.FAIL, Marks.ResultStatus.ABSENT]
-    ).exists()
+    overall_grade, _ = evaluate_percentage(pct, rules=rules)
+    has_failure = any(
+        m.result_status in (Marks.ResultStatus.FAIL, Marks.ResultStatus.ABSENT)
+        for m in marks_entries
+    )
     overall_status = (
         Result.ResultStatus.FAIL
-        if (has_failure or not marks_entries.exists())
+        if (has_failure or not marks_entries)
         else Result.ResultStatus.PASS
     )
 
@@ -113,17 +137,22 @@ def publish_examination_results(examination: Examination, actor=None, request=No
     examination.published_by = actor
     examination.save(update_fields=["is_published", "published_at", "published_by", "updated_at"])
 
-    student_ids = (
-        Marks.objects.filter(examination=examination)
-        .values_list("student_id", flat=True)
-        .distinct()
-    )
+    marks_by_student: dict[int, list[Marks]] = defaultdict(list)
+    for mark in Marks.objects.filter(examination=examination):
+        marks_by_student[mark.student_id].append(mark)
+
     from apps.students.models import Student
 
-    students = Student.objects.filter(pk__in=student_ids)
+    rules = get_cached_grading_rules()
+    students = Student.objects.filter(pk__in=marks_by_student.keys())
     count = 0
     for student in students:
-        recompute_student_exam_result(examination, student)
+        recompute_student_exam_result(
+            examination,
+            student,
+            marks_entries=marks_by_student[student.pk],
+            rules=rules,
+        )
         count += 1
 
     log_audit_event(

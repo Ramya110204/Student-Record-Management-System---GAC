@@ -4,7 +4,7 @@ from django.db.models import Count, Q
 from django.shortcuts import get_object_or_404, redirect, render
 from django.views.decorators.http import require_POST
 
-from apps.accounts.permissions import ADMIN_ROLES, STAFF_ROLES, role_required
+from apps.accounts.permissions import FACULTY_AND_ADMIN_ROLES, STAFF_ROLES, role_required
 from apps.audit.models import AuditLog
 from apps.audit.services import log_audit_event
 from apps.departments.forms import DepartmentForm
@@ -13,8 +13,8 @@ from apps.departments.models import Department
 
 @role_required(*STAFF_ROLES)
 def department_list(request):
-    """List departments with search and live counts."""
-    qs = Department.objects.filter(is_deleted=False).select_related("head").annotate(
+    """List departments with search, status filter, and live counts."""
+    qs = Department.objects.select_related("head").annotate(
         programme_count=Count("programmes", filter=Q(programmes__is_deleted=False), distinct=True),
         student_count=Count(
             "students",
@@ -28,6 +28,15 @@ def department_list(request):
         qs = qs.filter(pk=request.user.department_id)
 
     query = request.GET.get("q", "").strip()
+    status = request.GET.get("status", "").strip()
+
+    if status == "archived":
+        qs = qs.filter(is_deleted=True)
+    elif status == "active":
+        qs = qs.filter(is_deleted=False, is_active=True)
+    elif status == "inactive":
+        qs = qs.filter(is_deleted=False, is_active=False)
+
     if query:
         qs = qs.filter(
             Q(name__icontains=query)
@@ -35,13 +44,13 @@ def department_list(request):
             | Q(short_name__icontains=query)
         )
 
-    paginator = Paginator(qs.order_by("name"), 15)
+    paginator = Paginator(qs.order_by("is_deleted", "name"), 15)
     page_obj = paginator.get_page(request.GET.get("page"))
 
     return render(
         request,
         "departments/department_list.html",
-        {"page_obj": page_obj, "query": query},
+        {"page_obj": page_obj, "query": query, "status": status},
     )
 
 
@@ -62,7 +71,7 @@ def department_detail(request, pk: int):
     )
 
 
-@role_required(*ADMIN_ROLES)
+@role_required(*FACULTY_AND_ADMIN_ROLES)
 def department_create(request):
     """Create a new academic department."""
     form = DepartmentForm(request.POST or None)
@@ -84,7 +93,7 @@ def department_create(request):
     )
 
 
-@role_required(*ADMIN_ROLES)
+@role_required(*FACULTY_AND_ADMIN_ROLES)
 def department_edit(request, pk: int):
     """Update an existing department."""
     dept = get_object_or_404(Department, pk=pk, is_deleted=False)
@@ -107,7 +116,7 @@ def department_edit(request, pk: int):
     )
 
 
-@role_required(*ADMIN_ROLES)
+@role_required(*FACULTY_AND_ADMIN_ROLES)
 @require_POST
 def department_delete(request, pk: int):
     """Soft-delete (archive) a department."""
@@ -126,4 +135,23 @@ def department_delete(request, pk: int):
         request=request,
     )
     messages.success(request, f"Department '{dept.name}' archived.")
+    return redirect("departments:list")
+
+
+@role_required(*FACULTY_AND_ADMIN_ROLES)
+@require_POST
+def department_restore(request, pk: int):
+    """Restore (unarchive) an archived department."""
+    dept = get_object_or_404(Department, pk=pk, is_deleted=True)
+    dept.is_deleted = False
+    dept.is_active = True
+    dept.save(update_fields=["is_deleted", "is_active", "updated_at"])
+    log_audit_event(
+        action=AuditLog.Action.UPDATE,
+        model_name="Department",
+        object_id=str(dept.pk),
+        object_repr=f"Restored: {dept}",
+        request=request,
+    )
+    messages.success(request, f"Department '{dept.name}' restored.")
     return redirect("departments:list")

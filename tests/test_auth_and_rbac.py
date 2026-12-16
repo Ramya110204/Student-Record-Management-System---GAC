@@ -4,6 +4,7 @@ from django.urls import reverse
 
 from apps.accounts.models import User
 from apps.departments.models import Department
+from apps.faculty.models import Faculty
 
 
 class AuthenticationAndRBACTests(TestCase):
@@ -41,7 +42,7 @@ class AuthenticationAndRBACTests(TestCase):
     def test_login_and_logout_flow(self):
         resp = self.client.post(
             reverse("accounts:login"),
-            {"username": "collegeadmin", "password": "StrongPass!123"},
+            {"username": "collegeadmin", "password": "StrongPass!123", "next": "//evil.com"},
         )
         self.assertRedirects(resp, reverse("reports:dashboard"))
         logout_resp = self.client.post(reverse("accounts:logout"))
@@ -83,3 +84,55 @@ class AuthenticationAndRBACTests(TestCase):
         self.client.force_login(self.hod)
         self.assertEqual(self.client.get(reverse("departments:create")).status_code, 403)
         self.assertEqual(self.client.get(reverse("programmes:create")).status_code, 403)
+
+    def test_faculty_can_manage_records_except_faculty_and_student_view_only(self):
+        faculty_user = User.objects.create_user(
+            username="staff_mgr",
+            email="staff_mgr@college.edu",
+            password="StrongPass!123",
+            role=User.Role.FACULTY,
+            department=self.dept_cs,
+        )
+        target_fac_user = User.objects.create_user(
+            username="target_fac",
+            email="target_fac@college.edu",
+            password="StrongPass!123",
+            role=User.Role.FACULTY,
+            department=self.dept_cs,
+        )
+        fac_obj = Faculty.objects.create(
+            user=target_fac_user,
+            employee_id="FAC777",
+            department=self.dept_cs,
+            email="target_fac@college.edu",
+        )
+
+        # Staff/Faculty can add/edit/delete departments like admin
+        self.client.force_login(faculty_user)
+        self.assertEqual(self.client.get(reverse("students:create")).status_code, 200)
+        dept_resp = self.client.post(
+            reverse("departments:create"),
+            {"code": "STAT", "name": "Department of Statistics", "short_name": "Statistics", "is_active": True},
+        )
+        self.assertRedirects(dept_resp, reverse("departments:list"))
+        created_dept = Department.objects.get(code="STAT")
+        self.assertEqual(self.client.get(reverse("departments:edit", args=[created_dept.pk])).status_code, 200)
+        del_dept = self.client.post(reverse("departments:delete", args=[created_dept.pk]))
+        self.assertRedirects(del_dept, reverse("departments:list"))
+        created_dept.refresh_from_db()
+        self.assertTrue(created_dept.is_deleted)
+
+        # Only Admin can add/edit/delete Faculty details
+        self.assertEqual(self.client.get(reverse("faculty:create")).status_code, 403)
+        self.assertEqual(self.client.get(reverse("faculty:edit", args=[fac_obj.pk])).status_code, 403)
+        self.assertEqual(self.client.post(reverse("faculty:delete", args=[fac_obj.pk])).status_code, 403)
+
+        self.client.force_login(self.college_admin)
+        self.assertEqual(self.client.get(reverse("faculty:create")).status_code, 200)
+        self.assertEqual(self.client.get(reverse("faculty:edit", args=[fac_obj.pk])).status_code, 200)
+
+        # Student can only view personal details, blocked from all edit/delete endpoints
+        self.client.force_login(self.student_user)
+        self.assertEqual(self.client.get(reverse("students:create")).status_code, 403)
+        self.assertEqual(self.client.get(reverse("faculty:create")).status_code, 403)
+        self.assertEqual(self.client.get(reverse("faculty:edit", args=[fac_obj.pk])).status_code, 403)

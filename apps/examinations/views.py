@@ -8,7 +8,7 @@ from django.db.models import Q
 from django.shortcuts import get_object_or_404, redirect, render
 from django.views.decorators.http import require_POST
 
-from apps.accounts.permissions import ADMIN_ROLES, STAFF_ROLES, role_required
+from apps.accounts.permissions import FACULTY_AND_ADMIN_ROLES, STAFF_ROLES, role_required
 from apps.academics.models import AcademicYear
 from apps.attendance.services import get_authorized_curricula_for_user
 from apps.audit.models import AuditLog
@@ -18,6 +18,7 @@ from apps.examinations.models import Examination, GradingRule, Marks, Result
 from apps.examinations.services import (
     compute_marks_grade_and_status,
     ensure_default_grading_rules,
+    get_cached_grading_rules,
     publish_examination_results,
     recompute_student_exam_result,
 )
@@ -32,20 +33,21 @@ def examination_list(request):
 
     if request.user.is_department_head and request.user.department_id:
         qs = qs.filter(programme__department_id=request.user.department_id)
-    elif request.user.is_faculty:
-        auth_curricula = get_authorized_curricula_for_user(request.user)
-        qs = qs.filter(programme__in=auth_curricula.values("programme")).distinct()
 
     prog_id = request.GET.get("programme", "").strip()
     exam_type = request.GET.get("exam_type", "").strip()
     year_id = request.GET.get("academic_year", "").strip()
 
-    if prog_id:
-        qs = qs.filter(programme_id=prog_id)
+    if prog_id.isdigit():
+        qs = qs.filter(programme_id=int(prog_id))
+    else:
+        prog_id = ""
     if exam_type:
         qs = qs.filter(exam_type=exam_type)
-    if year_id:
-        qs = qs.filter(academic_year_id=year_id)
+    if year_id.isdigit():
+        qs = qs.filter(academic_year_id=int(year_id))
+    else:
+        year_id = ""
 
     paginator = Paginator(qs, 20)
     page_obj = paginator.get_page(request.GET.get("page"))
@@ -63,7 +65,7 @@ def examination_list(request):
     )
 
 
-@role_required(*ADMIN_ROLES)
+@role_required(*FACULTY_AND_ADMIN_ROLES)
 def examination_create(request):
     """Create a new examination."""
     form = ExaminationForm(request.POST or None)
@@ -85,7 +87,7 @@ def examination_create(request):
     )
 
 
-@role_required(*ADMIN_ROLES)
+@role_required(*FACULTY_AND_ADMIN_ROLES)
 def examination_edit(request, pk: int):
     """Update examination metadata."""
     exam = get_object_or_404(Examination, pk=pk)
@@ -130,14 +132,17 @@ def enter_marks(request, exam_pk: int):
     curriculum_id = request.POST.get("curriculum_id") or request.GET.get("curriculum")
     selected_curriculum = None
     roster = []
+    default_max_marks = Decimal("100")
 
-    if curriculum_id:
-        selected_curriculum = get_object_or_404(auth_curricula, pk=curriculum_id)
-        students = Student.objects.filter(
-            is_deleted=False,
-            programme=exam.programme,
-            current_semester=exam.semester_number,
-        ).order_by("register_number")
+    if curriculum_id and str(curriculum_id).isdigit():
+        selected_curriculum = get_object_or_404(auth_curricula, pk=int(curriculum_id))
+        students = list(
+            Student.objects.filter(
+                is_deleted=False,
+                programme=exam.programme,
+                current_semester=exam.semester_number,
+            ).order_by("register_number")
+        )
 
         existing_marks = {
             m.student_id: m
@@ -147,6 +152,9 @@ def enter_marks(request, exam_pk: int):
                 student__in=students,
             )
         }
+        if existing_marks:
+            first_mark = next(iter(existing_marks.values()))
+            default_max_marks = first_mark.max_marks
 
         if request.method == "POST":
             try:
@@ -157,6 +165,7 @@ def enter_marks(request, exam_pk: int):
                 messages.error(request, "Invalid maximum marks value.")
                 return redirect(f"{request.path}?curriculum={selected_curriculum.pk}")
 
+            rules = get_cached_grading_rules()
             errors = []
             saved = 0
             with transaction.atomic():
@@ -192,11 +201,11 @@ def enter_marks(request, exam_pk: int):
                     marks_obj.entered_by = request.user
                     marks_obj.remarks = remarks
                     marks_obj.full_clean()
-                    grade, res_status = compute_marks_grade_and_status(marks_obj)
+                    grade, res_status = compute_marks_grade_and_status(marks_obj, rules=rules)
                     marks_obj.grade = grade
                     marks_obj.result_status = res_status
                     marks_obj.save()
-                    recompute_student_exam_result(exam, student)
+                    recompute_student_exam_result(exam, student, rules=rules)
                     saved += 1
 
             if errors:
@@ -225,11 +234,12 @@ def enter_marks(request, exam_pk: int):
             "curricula": auth_curricula,
             "selected_curriculum": selected_curriculum,
             "roster": roster,
+            "default_max_marks": default_max_marks,
         },
     )
 
 
-@role_required(*ADMIN_ROLES)
+@role_required(*FACULTY_AND_ADMIN_ROLES)
 @require_POST
 def publish_results(request, exam_pk: int):
     """Publish examination results so students can view them."""
@@ -277,16 +287,15 @@ def result_list(request):
 
     if request.user.is_department_head and request.user.department_id:
         qs = qs.filter(student__department_id=request.user.department_id)
-    elif request.user.is_faculty:
-        auth_curricula = get_authorized_curricula_for_user(request.user)
-        qs = qs.filter(examination__programme__in=auth_curricula.values("programme")).distinct()
 
     exam_id = request.GET.get("examination", "").strip()
     status = request.GET.get("status", "").strip()
     query = request.GET.get("q", "").strip()
 
-    if exam_id:
-        qs = qs.filter(examination_id=exam_id)
+    if exam_id.isdigit():
+        qs = qs.filter(examination_id=int(exam_id))
+    else:
+        exam_id = ""
     if status:
         qs = qs.filter(result_status=status)
     if query:
@@ -345,7 +354,7 @@ def result_detail(request, pk: int):
     )
 
 
-@role_required(*ADMIN_ROLES)
+@role_required(*FACULTY_AND_ADMIN_ROLES)
 def grading_rule_list(request):
     """View and add configurable grading rules."""
     ensure_default_grading_rules()
@@ -369,7 +378,7 @@ def grading_rule_list(request):
     )
 
 
-@role_required(*ADMIN_ROLES)
+@role_required(*FACULTY_AND_ADMIN_ROLES)
 @require_POST
 def grading_rule_delete(request, pk: int):
     """Delete a grading rule."""

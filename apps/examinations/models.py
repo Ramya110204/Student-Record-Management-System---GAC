@@ -1,5 +1,6 @@
 from decimal import Decimal
 from django.conf import settings
+from django.core.cache import cache
 from django.core.exceptions import ValidationError
 from django.db import models
 
@@ -31,6 +32,14 @@ class GradingRule(models.Model):
         super().clean()
         if self.min_percentage < 0 or self.max_percentage > 100 or self.min_percentage > self.max_percentage:
             raise ValidationError("Percentage range must be valid between 0 and 100.")
+
+    def save(self, *args, **kwargs):
+        cache.delete("srms_grading_rules")
+        return super().save(*args, **kwargs)
+
+    def delete(self, *args, **kwargs):
+        cache.delete("srms_grading_rules")
+        return super().delete(*args, **kwargs)
 
 
 class Examination(models.Model):

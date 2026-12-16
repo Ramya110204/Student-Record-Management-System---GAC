@@ -174,3 +174,17 @@ class ExaminationsAndReportsTests(TestCase):
         search = self.client.get(reverse("reports:search"), {"q": "25IT777"})
         self.assertEqual(search.status_code, 200)
         self.assertContains(search, "Nithya")
+
+    def test_invalid_query_filters_and_dates_do_not_crash(self):
+        self.client.force_login(self.admin)
+        for url, params in [
+            (reverse("reports:reports"), {"department": "abc", "semester": "xyz"}),
+            (reverse("programmes:list"), {"department": "bad"}),
+            (reverse("curriculum:curriculum_list"), {"programme": "bad", "semester": "bad"}),
+            (reverse("attendance:list"), {"subject": "bad", "month": "2025-99"}),
+            (reverse("examinations:list"), {"programme": "bad", "academic_year": "bad"}),
+            (reverse("examinations:result_list"), {"examination": "bad"}),
+            (reverse("students:enrollment_list"), {"programme": "bad", "academic_year": "bad"}),
+        ]:
+            resp = self.client.get(url, params)
+            self.assertEqual(resp.status_code, 200, f"Failed on {url} with {params}")

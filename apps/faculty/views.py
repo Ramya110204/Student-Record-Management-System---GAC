@@ -4,7 +4,7 @@ from django.db.models import Q
 from django.shortcuts import get_object_or_404, redirect, render
 from django.views.decorators.http import require_POST
 
-from apps.accounts.permissions import ADMIN_ROLES, HOD_AND_ADMIN_ROLES, role_required
+from apps.accounts.permissions import ADMIN_ROLES, HOD_AND_ADMIN_ROLES, STAFF_ROLES, role_required
 from apps.audit.models import AuditLog
 from apps.audit.services import log_audit_event
 from apps.departments.models import Department
@@ -12,7 +12,7 @@ from apps.faculty.forms import FacultyForm, FacultySubjectAssignmentForm
 from apps.faculty.models import Faculty, FacultySubjectAssignment
 
 
-@role_required(*HOD_AND_ADMIN_ROLES)
+@role_required(*STAFF_ROLES)
 def faculty_list(request):
     """List faculty members filtered by department and search query."""
     qs = Faculty.objects.filter(is_deleted=False).select_related("user", "department")
@@ -30,8 +30,10 @@ def faculty_list(request):
             | Q(user__last_name__icontains=query)
             | Q(email__icontains=query)
         )
-    if dept_id:
-        qs = qs.filter(department_id=dept_id)
+    if dept_id.isdigit():
+        qs = qs.filter(department_id=int(dept_id))
+    else:
+        dept_id = ""
 
     paginator = Paginator(qs.order_by("user__first_name", "employee_id"), 20)
     page_obj = paginator.get_page(request.GET.get("page"))
@@ -47,7 +49,7 @@ def faculty_list(request):
     )
 
 
-@role_required(*HOD_AND_ADMIN_ROLES)
+@role_required(*STAFF_ROLES)
 def faculty_detail(request, pk: int):
     """View faculty profile and assigned subjects."""
     faculty = get_object_or_404(

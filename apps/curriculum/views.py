@@ -5,7 +5,7 @@ from django.db.models import Q
 from django.shortcuts import get_object_or_404, redirect, render
 from django.views.decorators.http import require_POST
 
-from apps.accounts.permissions import HOD_AND_ADMIN_ROLES, STAFF_ROLES, role_required
+from apps.accounts.permissions import STAFF_ROLES, role_required
 from apps.academics.models import AcademicYear
 from apps.audit.models import AuditLog
 from apps.audit.services import log_audit_event
@@ -18,7 +18,7 @@ from apps.programmes.models import Programme
 @role_required(*STAFF_ROLES)
 def subject_list(request):
     """List and filter subjects in the academic catalogue."""
-    qs = Subject.objects.filter(is_deleted=False).select_related("primary_department")
+    qs = Subject.objects.select_related("primary_department").all()
 
     query = request.GET.get("q", "").strip()
     dept_id = request.GET.get("department", "").strip()
@@ -26,20 +26,25 @@ def subject_list(request):
     subject_type = request.GET.get("subject_type", "").strip()
     status = request.GET.get("status", "").strip()
 
+    if status == "archived":
+        qs = qs.filter(is_deleted=True)
+    elif status == "active":
+        qs = qs.filter(is_deleted=False, is_active=True)
+    elif status == "inactive":
+        qs = qs.filter(is_deleted=False, is_active=False)
+
     if query:
         qs = qs.filter(Q(code__icontains=query) | Q(name__icontains=query))
-    if dept_id:
-        qs = qs.filter(primary_department_id=dept_id)
+    if dept_id.isdigit():
+        qs = qs.filter(primary_department_id=int(dept_id))
+    else:
+        dept_id = ""
     if level:
         qs = qs.filter(academic_level=level)
     if subject_type:
         qs = qs.filter(subject_type=subject_type)
-    if status == "active":
-        qs = qs.filter(is_active=True)
-    elif status == "inactive":
-        qs = qs.filter(is_active=False)
 
-    paginator = Paginator(qs.order_by("code"), 20)
+    paginator = Paginator(qs.order_by("is_deleted", "code"), 20)
     page_obj = paginator.get_page(request.GET.get("page"))
 
     return render(
@@ -78,7 +83,7 @@ def subject_detail(request, pk: int):
     )
 
 
-@role_required(*HOD_AND_ADMIN_ROLES)
+@role_required(*STAFF_ROLES)
 def subject_create(request):
     """Create a new subject."""
     form = SubjectForm(request.POST or None, user=request.user)
@@ -100,7 +105,7 @@ def subject_create(request):
     )
 
 
-@role_required(*HOD_AND_ADMIN_ROLES)
+@role_required(*STAFF_ROLES)
 def subject_edit(request, pk: int):
     """Edit an existing subject."""
     subject = get_object_or_404(Subject, pk=pk, is_deleted=False)
@@ -130,7 +135,7 @@ def subject_edit(request, pk: int):
     )
 
 
-@role_required(*HOD_AND_ADMIN_ROLES)
+@role_required(*STAFF_ROLES)
 @require_POST
 def subject_delete(request, pk: int):
     """Soft-delete a subject."""
@@ -156,6 +161,31 @@ def subject_delete(request, pk: int):
 
 
 @role_required(*STAFF_ROLES)
+@require_POST
+def subject_restore(request, pk: int):
+    """Restore (unarchive) a soft-deleted subject."""
+    subject = get_object_or_404(Subject, pk=pk, is_deleted=True)
+    if (
+        request.user.is_department_head
+        and request.user.department_id
+        and subject.primary_department_id != request.user.department_id
+    ):
+        raise PermissionDenied("Department Heads can only restore subjects in their own department.")
+    subject.is_deleted = False
+    subject.is_active = True
+    subject.save(update_fields=["is_deleted", "is_active", "updated_at"])
+    log_audit_event(
+        action=AuditLog.Action.UPDATE,
+        model_name="Subject",
+        object_id=str(subject.pk),
+        object_repr=f"Restored: {subject}",
+        request=request,
+    )
+    messages.success(request, f"Subject '{subject}' restored to active catalogue.")
+    return redirect("curriculum:subject_list")
+
+
+@role_required(*STAFF_ROLES)
 def curriculum_list(request):
     """List programme-wise curriculum allocations with rich filters."""
     qs = Curriculum.objects.select_related(
@@ -175,14 +205,22 @@ def curriculum_list(request):
     semester_num = request.GET.get("semester", "").strip()
     query = request.GET.get("q", "").strip()
 
-    if programme_id:
-        qs = qs.filter(programme_id=programme_id)
-    if dept_id:
-        qs = qs.filter(programme__department_id=dept_id)
-    if year_id:
-        qs = qs.filter(academic_year_id=year_id)
-    if semester_num:
-        qs = qs.filter(semester_number=semester_num)
+    if programme_id.isdigit():
+        qs = qs.filter(programme_id=int(programme_id))
+    else:
+        programme_id = ""
+    if dept_id.isdigit():
+        qs = qs.filter(programme__department_id=int(dept_id))
+    else:
+        dept_id = ""
+    if year_id.isdigit():
+        qs = qs.filter(academic_year_id=int(year_id))
+    else:
+        year_id = ""
+    if semester_num.isdigit():
+        qs = qs.filter(semester_number=int(semester_num))
+    else:
+        semester_num = ""
     if query:
         qs = qs.filter(
             Q(subject__name__icontains=query)
@@ -212,7 +250,7 @@ def curriculum_list(request):
     )
 
 
-@role_required(*HOD_AND_ADMIN_ROLES)
+@role_required(*STAFF_ROLES)
 def curriculum_create(request):
     """Allocate a subject to a programme and semester."""
     form = CurriculumForm(request.POST or None, user=request.user)
@@ -234,7 +272,7 @@ def curriculum_create(request):
     )
 
 
-@role_required(*HOD_AND_ADMIN_ROLES)
+@role_required(*STAFF_ROLES)
 def curriculum_edit(request, pk: int):
     """Modify a curriculum allocation."""
     item = get_object_or_404(Curriculum.objects.select_related("programme"), pk=pk)
@@ -263,7 +301,7 @@ def curriculum_edit(request, pk: int):
     )
 
 
-@role_required(*HOD_AND_ADMIN_ROLES)
+@role_required(*STAFF_ROLES)
 @require_POST
 def curriculum_delete(request, pk: int):
     """Remove a curriculum allocation."""

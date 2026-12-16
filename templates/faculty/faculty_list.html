@@ -18,7 +18,9 @@
       </form>
     </search>
     <div class="d-flex gap-2">
-      <a href="{% url 'faculty:assignment_create' %}" class="btn btn-sm btn-outline-primary">Assign Subject</a>
+      {% if nav_flags.can_manage_faculty or nav_flags.is_hod %}
+        <a href="{% url 'faculty:assignment_create' %}" class="btn btn-sm btn-outline-primary">Assign Subject</a>
+      {% endif %}
       {% if nav_flags.can_manage_faculty %}
         <a href="{% url 'faculty:create' %}" class="btn btn-sm btn-accent"><i class="bi bi-plus-lg me-1"></i> Add Faculty</a>
       {% endif %}

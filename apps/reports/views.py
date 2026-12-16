@@ -57,7 +57,7 @@ def dashboard(request):
             },
         )
 
-    analytics = get_dashboard_analytics(request.user)
+    analytics = get_dashboard_analytics(request.user, include_extended=False)
     recent_students = get_scoped_students_queryset(request.user).order_by("-created_at")[:6]
     return render(
         request,

@@ -18,7 +18,7 @@ def calculate_attendance_percentage(present_count: int, total_count: int) -> Dec
 
 def get_attendance_status_badge(percentage: Decimal) -> dict[str, str]:
     """Return status indicator label and Bootstrap badge class based on configured threshold."""
-    sys_setting = SystemSetting.objects.first()
+    sys_setting = SystemSetting.get_cached()
     threshold = sys_setting.min_attendance_percentage if sys_setting else Decimal("75.00")
     if percentage >= threshold:
         return {"label": "Satisfactory", "badge": "success"}

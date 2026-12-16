@@ -4,8 +4,9 @@ from django.contrib.auth.decorators import login_required
 from django.core.exceptions import PermissionDenied
 from django.core.paginator import Paginator
 from django.db import IntegrityError, transaction
-from django.db.models import Q
+from django.db.models import Count, Q
 from django.shortcuts import get_object_or_404, redirect, render
+from django.utils import timezone
 
 from apps.accounts.permissions import STAFF_ROLES, role_required
 from apps.attendance.forms import AttendanceCorrectionForm, AttendanceSessionForm
@@ -62,21 +63,31 @@ def attendance_list(request):
             | Q(student__first_name__icontains=query)
             | Q(student__last_name__icontains=query)
         )
-    if subject_id:
-        qs = qs.filter(subject_id=subject_id)
+    if subject_id.isdigit():
+        qs = qs.filter(subject_id=int(subject_id))
+    else:
+        subject_id = ""
     if status:
         qs = qs.filter(status=status)
     if month and len(month) == 7 and "-" in month:
         y_str, m_str = month.split("-", 1)
         if y_str.isdigit() and m_str.isdigit():
-            qs = qs.filter(date__year=int(y_str), date__month=int(m_str))
+            m_int = int(m_str)
+            if 1 <= m_int <= 12:
+                qs = qs.filter(date__year=int(y_str), date__month=m_int)
+            else:
+                month = ""
+        else:
+            month = ""
 
     paginator = Paginator(qs, 25)
     page_obj = paginator.get_page(request.GET.get("page"))
 
-    total_records = qs.count()
-    present_records = qs.filter(status=Attendance.Status.PRESENT).count()
-    overall_pct = calculate_attendance_percentage(present_records, total_records)
+    agg = qs.aggregate(
+        total=Count("id"),
+        present=Count("id", filter=Q(status=Attendance.Status.PRESENT)),
+    )
+    overall_pct = calculate_attendance_percentage(agg["present"] or 0, agg["total"] or 0)
 
     return render(
         request,
@@ -103,19 +114,24 @@ def mark_attendance(request):
     curriculum_id = request.POST.get("curriculum_id") or request.GET.get("curriculum")
     date_str = request.POST.get("date") or request.GET.get("date")
 
-    if curriculum_id and date_str:
+    if curriculum_id and str(curriculum_id).isdigit() and date_str:
         auth_curricula = get_authorized_curricula_for_user(request.user)
-        selected_curriculum = get_object_or_404(auth_curricula, pk=curriculum_id)
-        selected_date = dt_date.fromisoformat(date_str)
+        selected_curriculum = get_object_or_404(auth_curricula, pk=int(curriculum_id))
+        try:
+            selected_date = dt_date.fromisoformat(date_str)
+        except ValueError:
+            messages.error(request, "Invalid attendance date format. Please pick a valid date.")
+            selected_curriculum = None
+            selected_date = None
 
-        enrolled_students = (
+    if selected_curriculum and selected_date:
+        enrolled_students = list(
             Student.objects.filter(
                 is_deleted=False,
                 student_status=Student.StudentStatus.ACTIVE,
                 programme=selected_curriculum.programme,
                 current_semester=selected_curriculum.semester_number,
-            )
-            .order_by("register_number")
+            ).order_by("register_number")
         )
 
         existing_map = {
@@ -129,32 +145,45 @@ def mark_attendance(request):
 
         if request.method == "POST":
             saved_count = 0
+            to_update = []
+            to_create = []
+            now = timezone.now()
+            valid_statuses = dict(Attendance.Status.choices)
             try:
                 with transaction.atomic():
                     for student in enrolled_students:
                         status_val = request.POST.get(f"status_{student.pk}")
                         remarks_val = request.POST.get(f"remarks_{student.pk}", "").strip()
-                        if status_val not in dict(Attendance.Status.choices):
+                        if status_val not in valid_statuses:
                             continue
                         if student.pk in existing_map:
                             rec = existing_map[student.pk]
                             rec.status = status_val
                             rec.remarks = remarks_val
                             rec.marked_by = request.user
-                            rec.save(update_fields=["status", "remarks", "marked_by", "updated_at"])
+                            rec.updated_at = now
+                            to_update.append(rec)
                         else:
-                            Attendance.objects.create(
-                                student=student,
-                                subject=selected_curriculum.subject,
-                                curriculum=selected_curriculum,
-                                academic_year=selected_curriculum.academic_year,
-                                semester_number=selected_curriculum.semester_number,
-                                date=selected_date,
-                                status=status_val,
-                                marked_by=request.user,
-                                remarks=remarks_val,
+                            to_create.append(
+                                Attendance(
+                                    student=student,
+                                    subject=selected_curriculum.subject,
+                                    curriculum=selected_curriculum,
+                                    academic_year=selected_curriculum.academic_year,
+                                    semester_number=selected_curriculum.semester_number,
+                                    date=selected_date,
+                                    status=status_val,
+                                    marked_by=request.user,
+                                    remarks=remarks_val,
+                                )
                             )
                         saved_count += 1
+                    if to_update:
+                        Attendance.objects.bulk_update(
+                            to_update, ["status", "remarks", "marked_by", "updated_at"]
+                        )
+                    if to_create:
+                        Attendance.objects.bulk_create(to_create)
                 log_audit_event(
                     action=AuditLog.Action.CREATE,
                     model_name="Attendance",

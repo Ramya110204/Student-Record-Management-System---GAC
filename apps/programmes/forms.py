@@ -37,7 +37,7 @@ class ProgrammeForm(forms.ModelForm):
             is_deleted=False, is_active=True
         ).order_by("name")
         if not self.instance.pk and not self.data:
-            settings_obj = SystemSetting.objects.first()
+            settings_obj = SystemSetting.get_cached()
             if settings_obj:
                 self.fields["duration_years"].initial = settings_obj.default_ug_duration_years
                 self.fields["total_semesters"].initial = settings_obj.default_ug_semesters

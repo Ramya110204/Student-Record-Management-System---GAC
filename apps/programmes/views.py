@@ -4,7 +4,7 @@ from django.db.models import Count, Q
 from django.shortcuts import get_object_or_404, redirect, render
 from django.views.decorators.http import require_POST
 
-from apps.accounts.permissions import ADMIN_ROLES, STAFF_ROLES, role_required
+from apps.accounts.permissions import FACULTY_AND_ADMIN_ROLES, STAFF_ROLES, role_required
 from apps.audit.models import AuditLog
 from apps.audit.services import log_audit_event
 from apps.departments.models import Department
@@ -14,8 +14,8 @@ from apps.programmes.models import Programme
 
 @role_required(*STAFF_ROLES)
 def programme_list(request):
-    """List UG and PG programmes with department and academic level filters."""
-    qs = Programme.objects.filter(is_deleted=False).select_related("department").annotate(
+    """List UG and PG programmes with department, academic level, and status filters."""
+    qs = Programme.objects.select_related("department").annotate(
         student_count=Count(
             "students",
             filter=Q(students__is_deleted=False),
@@ -29,15 +29,25 @@ def programme_list(request):
     query = request.GET.get("q", "").strip()
     dept_id = request.GET.get("department", "").strip()
     level = request.GET.get("level", "").strip()
+    status = request.GET.get("status", "").strip()
+
+    if status == "archived":
+        qs = qs.filter(is_deleted=True)
+    elif status == "active":
+        qs = qs.filter(is_deleted=False, is_active=True)
+    elif status == "inactive":
+        qs = qs.filter(is_deleted=False, is_active=False)
 
     if query:
         qs = qs.filter(Q(name__icontains=query) | Q(code__icontains=query))
-    if dept_id:
-        qs = qs.filter(department_id=dept_id)
+    if dept_id.isdigit():
+        qs = qs.filter(department_id=int(dept_id))
+    else:
+        dept_id = ""
     if level:
         qs = qs.filter(academic_level=level)
 
-    paginator = Paginator(qs.order_by("academic_level", "name"), 20)
+    paginator = Paginator(qs.order_by("is_deleted", "academic_level", "name"), 20)
     page_obj = paginator.get_page(request.GET.get("page"))
 
     return render(
@@ -47,7 +57,7 @@ def programme_list(request):
             "page_obj": page_obj,
             "departments": Department.objects.filter(is_deleted=False).order_by("name"),
             "level_choices": Programme.AcademicLevel.choices,
-            "filters": {"q": query, "department": dept_id, "level": level},
+            "filters": {"q": query, "department": dept_id, "level": level, "status": status},
         },
     )
 
@@ -70,7 +80,7 @@ def programme_detail(request, pk: int):
     )
 
 
-@role_required(*ADMIN_ROLES)
+@role_required(*FACULTY_AND_ADMIN_ROLES)
 def programme_create(request):
     """Create a new UG or PG programme."""
     form = ProgrammeForm(request.POST or None)
@@ -92,7 +102,7 @@ def programme_create(request):
     )
 
 
-@role_required(*ADMIN_ROLES)
+@role_required(*FACULTY_AND_ADMIN_ROLES)
 def programme_edit(request, pk: int):
     """Update an existing programme."""
     programme = get_object_or_404(Programme, pk=pk, is_deleted=False)
@@ -115,7 +125,7 @@ def programme_edit(request, pk: int):
     )
 
 
-@role_required(*ADMIN_ROLES)
+@role_required(*FACULTY_AND_ADMIN_ROLES)
 @require_POST
 def programme_delete(request, pk: int):
     """Soft-delete (archive) a programme."""
@@ -134,4 +144,23 @@ def programme_delete(request, pk: int):
         request=request,
     )
     messages.success(request, f"Programme '{programme.name}' archived.")
+    return redirect("programmes:list")
+
+
+@role_required(*FACULTY_AND_ADMIN_ROLES)
+@require_POST
+def programme_restore(request, pk: int):
+    """Restore (unarchive) an archived programme."""
+    programme = get_object_or_404(Programme, pk=pk, is_deleted=True)
+    programme.is_deleted = False
+    programme.is_active = True
+    programme.save(update_fields=["is_deleted", "is_active", "updated_at"])
+    log_audit_event(
+        action=AuditLog.Action.UPDATE,
+        model_name="Programme",
+        object_id=str(programme.pk),
+        object_repr=f"Restored: {programme}",
+        request=request,
+    )
+    messages.success(request, f"Programme '{programme.name}' restored.")
     return redirect("programmes:list")

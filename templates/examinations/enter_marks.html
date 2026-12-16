@@ -33,7 +33,7 @@
         <label for="maxMarksInput" class="col-form-label fw-semibold">Maximum Marks:</label>
       </div>
       <div class="col-auto">
-        <input id="maxMarksInput" type="number" step="0.01" min="1" name="max_marks" value="100" class="form-control form-control-sm" style="width: 120px;" required>
+        <input id="maxMarksInput" type="number" step="0.01" min="1" name="max_marks" value="{{ default_max_marks|default:'100' }}" class="form-control form-control-sm" style="width: 120px;" required>
       </div>
     </div>
 

@@ -1,3 +1,4 @@
+from datetime import date as dt_date
 from django.core.paginator import Paginator
 from django.db.models import Q
 from django.shortcuts import render
@@ -30,9 +31,15 @@ def audit_log_list(request):
     if model_name:
         logs = logs.filter(model_name__iexact=model_name)
     if date_from:
-        logs = logs.filter(created_at__date__gte=date_from)
+        try:
+            logs = logs.filter(created_at__date__gte=dt_date.fromisoformat(date_from))
+        except ValueError:
+            date_from = ""
     if date_to:
-        logs = logs.filter(created_at__date__lte=date_to)
+        try:
+            logs = logs.filter(created_at__date__lte=dt_date.fromisoformat(date_to))
+        except ValueError:
+            date_to = ""
 
     paginator = Paginator(logs, 25)
     page_obj = paginator.get_page(request.GET.get("page"))

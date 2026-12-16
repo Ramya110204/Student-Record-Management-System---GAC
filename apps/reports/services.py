@@ -21,30 +21,18 @@ from apps.students.models import Student
 from apps.students.services import get_scoped_students_queryset
 
 
-def get_dashboard_analytics(user) -> dict:
+def get_dashboard_analytics(user, include_extended: bool = True) -> dict:
     """Compute live MySQL summary metrics and Chart.js datasets scoped by user role."""
     students_qs = get_scoped_students_queryset(user)
 
     dept_qs = Department.objects.filter(is_deleted=False, is_active=True)
     prog_qs = Programme.objects.filter(is_deleted=False, is_active=True)
     faculty_qs = Faculty.objects.filter(is_deleted=False, is_active=True)
-    attendance_qs = Attendance.objects.filter(student__in=students_qs)
-    results_qs = Result.objects.filter(student__in=students_qs)
 
     if user.is_department_head and user.department_id:
         dept_qs = dept_qs.filter(pk=user.department_id)
         prog_qs = prog_qs.filter(department_id=user.department_id)
         faculty_qs = faculty_qs.filter(department_id=user.department_id)
-    elif user.is_faculty:
-        faculty = getattr(user, "faculty_profile", None)
-        if faculty:
-            dept_qs = dept_qs.filter(pk=faculty.department_id)
-            auth_curricula = get_authorized_curricula_for_user(user)
-            prog_qs = prog_qs.filter(pk__in=auth_curricula.values("programme_id")).distinct()
-            faculty_qs = faculty_qs.filter(pk=faculty.pk)
-            attendance_qs = attendance_qs.filter(
-                subject_id__in=auth_curricula.values("subject_id")
-            )
 
     student_agg = students_qs.aggregate(
         total_students=Count("id"),
@@ -78,46 +66,55 @@ def get_dashboard_analytics(user) -> dict:
     # 2. UG vs PG student distribution
     ug_pg_counts = [cards["total_ug_students"], cards["total_pg_students"]]
 
-    # 3. Programme-wise student count (top 12 for readability)
-    prog_dist = list(
-        students_qs.values("programme_id", "programme__code", "programme__name")
-        .annotate(total=Count("id"))
-        .order_by("-total")[:12]
-    )
-    prog_ids = [p["programme_id"] for p in prog_dist]
-    prog_labels = [p["programme__name"] for p in prog_dist]
-    prog_counts = [p["total"] for p in prog_dist]
+    prog_ids, prog_labels, prog_counts = [], [], []
+    sem_numbers, sem_labels, sem_scores = [], [], []
+    att_counts = [0, 0, 0, 0]
+    pass_fail_counts = [0, 0]
 
-    # 4. Semester-wise performance (average percentage)
-    sem_perf = list(
-        results_qs.values("examination__semester_number")
-        .annotate(avg_pct=Avg("percentage"))
-        .order_by("examination__semester_number")
-    )
-    sem_numbers = [s["examination__semester_number"] for s in sem_perf]
-    sem_labels = [f"Sem {s['examination__semester_number']}" for s in sem_perf]
-    sem_scores = [round(float(s["avg_pct"] or 0), 2) for s in sem_perf]
+    if include_extended:
+        attendance_qs = Attendance.objects.filter(student__in=students_qs)
+        results_qs = Result.objects.filter(student__in=students_qs)
 
-    # 5. Attendance overview
-    att_agg = attendance_qs.aggregate(
-        present=Count("id", filter=Q(status=Attendance.Status.PRESENT)),
-        absent=Count("id", filter=Q(status=Attendance.Status.ABSENT)),
-        on_duty=Count("id", filter=Q(status=Attendance.Status.ON_DUTY)),
-        leave=Count("id", filter=Q(status=Attendance.Status.LEAVE)),
-    )
-    att_counts = [
-        att_agg["present"] or 0,
-        att_agg["absent"] or 0,
-        att_agg["on_duty"] or 0,
-        att_agg["leave"] or 0,
-    ]
+        # 3. Programme-wise student count (top 12 for readability)
+        prog_dist = list(
+            students_qs.values("programme_id", "programme__code", "programme__name")
+            .annotate(total=Count("id"))
+            .order_by("-total")[:12]
+        )
+        prog_ids = [p["programme_id"] for p in prog_dist]
+        prog_labels = [p["programme__name"] for p in prog_dist]
+        prog_counts = [p["total"] for p in prog_dist]
 
-    # 6. Pass vs Fail statistics
-    res_agg = results_qs.aggregate(
-        passed=Count("id", filter=Q(result_status=Result.ResultStatus.PASS)),
-        failed=Count("id", filter=Q(result_status=Result.ResultStatus.FAIL)),
-    )
-    pass_fail_counts = [res_agg["passed"] or 0, res_agg["failed"] or 0]
+        # 4. Semester-wise performance (average percentage)
+        sem_perf = list(
+            results_qs.values("examination__semester_number")
+            .annotate(avg_pct=Avg("percentage"))
+            .order_by("examination__semester_number")
+        )
+        sem_numbers = [s["examination__semester_number"] for s in sem_perf]
+        sem_labels = [f"Sem {s['examination__semester_number']}" for s in sem_perf]
+        sem_scores = [round(float(s["avg_pct"] or 0), 2) for s in sem_perf]
+
+        # 5. Attendance overview
+        att_agg = attendance_qs.aggregate(
+            present=Count("id", filter=Q(status=Attendance.Status.PRESENT)),
+            absent=Count("id", filter=Q(status=Attendance.Status.ABSENT)),
+            on_duty=Count("id", filter=Q(status=Attendance.Status.ON_DUTY)),
+            leave=Count("id", filter=Q(status=Attendance.Status.LEAVE)),
+        )
+        att_counts = [
+            att_agg["present"] or 0,
+            att_agg["absent"] or 0,
+            att_agg["on_duty"] or 0,
+            att_agg["leave"] or 0,
+        ]
+
+        # 6. Pass vs Fail statistics
+        res_agg = results_qs.aggregate(
+            passed=Count("id", filter=Q(result_status=Result.ResultStatus.PASS)),
+            failed=Count("id", filter=Q(result_status=Result.ResultStatus.FAIL)),
+        )
+        pass_fail_counts = [res_agg["passed"] or 0, res_agg["failed"] or 0]
 
     return {
         "cards": cards,
@@ -176,17 +173,17 @@ def build_report_dataset(report_type: str, user, filters: dict) -> tuple[str, li
     semester = filters.get("semester")
     status = filters.get("status")
 
-    if dept_id:
-        students_qs = students_qs.filter(department_id=dept_id)
-    if prog_id:
-        students_qs = students_qs.filter(programme_id=prog_id)
-    if level:
+    if dept_id and dept_id.isdigit():
+        students_qs = students_qs.filter(department_id=int(dept_id))
+    if prog_id and prog_id.isdigit():
+        students_qs = students_qs.filter(programme_id=int(prog_id))
+    if level in ("UG", "PG"):
         students_qs = students_qs.filter(academic_level=level)
-    if year_id:
-        students_qs = students_qs.filter(academic_year_id=year_id)
-    if semester:
-        students_qs = students_qs.filter(current_semester=semester)
-    if status:
+    if year_id and year_id.isdigit():
+        students_qs = students_qs.filter(academic_year_id=int(year_id))
+    if semester and semester.isdigit() and 1 <= int(semester) <= 12:
+        students_qs = students_qs.filter(current_semester=int(semester))
+    if status in dict(Student.StudentStatus.choices):
         students_qs = students_qs.filter(student_status=status)
 
     if report_type == "department_wise":

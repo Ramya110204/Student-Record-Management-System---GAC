@@ -1,3 +1,4 @@
+import json
 from django import forms
 from django.db import transaction
 
@@ -92,9 +93,15 @@ class StudentForm(forms.ModelForm):
         self.fields["department"].queryset = Department.objects.filter(
             is_deleted=False, is_active=True
         ).order_by("name")
-        self.fields["programme"].queryset = Programme.objects.filter(
+        prog_qs = Programme.objects.filter(
             is_deleted=False, is_active=True
         ).select_related("department").order_by("academic_level", "name")
+        self.fields["programme"].queryset = prog_qs
+        programmes_meta = {
+            str(p.pk): {"department_id": p.department_id, "academic_level": p.academic_level}
+            for p in prog_qs
+        }
+        self.fields["programme"].widget.attrs["data-programmes-meta"] = json.dumps(programmes_meta)
         self.fields["academic_year"].queryset = AcademicYear.objects.filter(is_active=True)
         self.fields["current_semester"].min_value = 1
         self.fields["current_semester"].widget.attrs.update({"min": 1, "max": 12})

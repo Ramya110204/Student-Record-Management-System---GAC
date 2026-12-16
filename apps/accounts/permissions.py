@@ -49,6 +49,11 @@ class RoleRequiredMixin(LoginRequiredMixin):
 
 
 ADMIN_ROLES = (User.Role.SUPER_ADMIN, User.Role.COLLEGE_ADMIN)
+FACULTY_AND_ADMIN_ROLES = (
+    User.Role.SUPER_ADMIN,
+    User.Role.COLLEGE_ADMIN,
+    User.Role.FACULTY,
+)
 HOD_AND_ADMIN_ROLES = (
     User.Role.SUPER_ADMIN,
     User.Role.COLLEGE_ADMIN,

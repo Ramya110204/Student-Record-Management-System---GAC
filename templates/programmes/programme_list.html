@@ -20,6 +20,12 @@
             <option value="{{ val }}" {% if filters.level == val %}selected{% endif %}>{{ label }}</option>
           {% endfor %}
         </select>
+        <select name="status" class="form-select form-select-sm" style="width: 145px;">
+          <option value="">All Statuses</option>
+          <option value="active" {% if filters.status == 'active' %}selected{% endif %}>Active Only</option>
+          <option value="inactive" {% if filters.status == 'inactive' %}selected{% endif %}>Inactive Only</option>
+          <option value="archived" {% if filters.status == 'archived' %}selected{% endif %}>Archived Only</option>
+        </select>
         <button type="submit" class="btn btn-sm btn-navy">Filter</button>
       </form>
     </search>
@@ -41,6 +47,7 @@
           <th>Duration</th>
           <th>Semesters</th>
           <th>Active Students</th>
+          <th>Status</th>
           <th class="text-end">Actions</th>
         </tr>
       </thead>
@@ -48,7 +55,7 @@
         {% for p in page_obj %}
         <tr>
           <th><span class="badge bg-navy">{{ p.code }}</span></th>
-          <td><a href="{% url 'programmes:detail' p.pk %}" class="fw-semibold text-decoration-none">{{ p.name }}</a></td>
+          <td>{% if p.is_deleted %}<span class="fw-semibold text-muted">{{ p.name }}</span>{% else %}<a href="{% url 'programmes:detail' p.pk %}" class="fw-semibold text-decoration-none">{{ p.name }}</a>{% endif %}</td>
           <td>{{ p.department.display_short_name }}</td>
           <td>
             <span class="badge bg-{% if p.academic_level == 'UG' %}info{% else %}primary{% endif %}-subtle text-{% if p.academic_level == 'UG' %}info{% else %}primary{% endif %}-emphasis">
@@ -62,19 +69,37 @@
               {{ p.student_count }} student{{ p.student_count|pluralize }}
             </a>
           </td>
+          <td>
+            {% if p.is_deleted %}
+              <span class="badge bg-danger-subtle text-danger-emphasis">Archived</span>
+            {% elif p.is_active %}
+              <span class="badge bg-success-subtle text-success-emphasis">Active</span>
+            {% else %}
+              <span class="badge bg-secondary-subtle text-secondary-emphasis">Inactive</span>
+            {% endif %}
+          </td>
           <td class="text-end text-nowrap">
-            <a href="{% url 'programmes:detail' p.pk %}" class="btn btn-sm btn-outline-secondary">Curriculum</a>
+            {% if not p.is_deleted %}
+              <a href="{% url 'programmes:detail' p.pk %}" class="btn btn-sm btn-outline-secondary">Curriculum</a>
+            {% endif %}
             {% if nav_flags.can_manage_programmes %}
-              <a href="{% url 'programmes:edit' p.pk %}" class="btn btn-sm btn-outline-primary">Edit</a>
-              <form method="post" action="{% url 'programmes:delete' p.pk %}" class="d-inline" data-confirm="Archive programme '{{ p.name }}'?" data-confirm-title="Archive Programme">
-                {% csrf_token %}
-                <button type="submit" class="btn btn-sm btn-outline-danger">Archive</button>
-              </form>
+              {% if p.is_deleted %}
+                <form method="post" action="{% url 'programmes:restore' p.pk %}" class="d-inline" data-confirm="Restore archived programme '{{ p.name }}'?" data-confirm-title="Restore Programme">
+                  {% csrf_token %}
+                  <button type="submit" class="btn btn-sm btn-outline-success">Restore</button>
+                </form>
+              {% else %}
+                <a href="{% url 'programmes:edit' p.pk %}" class="btn btn-sm btn-outline-primary">Edit</a>
+                <form method="post" action="{% url 'programmes:delete' p.pk %}" class="d-inline" data-confirm="Archive programme '{{ p.name }}'?" data-confirm-title="Archive Programme">
+                  {% csrf_token %}
+                  <button type="submit" class="btn btn-sm btn-outline-danger">Archive</button>
+                </form>
+              {% endif %}
             {% endif %}
           </td>
         </tr>
         {% empty %}
-        <tr><td colspan="8" class="text-center text-muted py-4">No programmes found.</td></tr>
+        <tr><td colspan="9" class="text-center text-muted py-4">No programmes found.</td></tr>
         {% endfor %}
       </tbody>
     </table>

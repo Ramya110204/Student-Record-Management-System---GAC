@@ -1,5 +1,6 @@
 from decimal import Decimal
 from django.contrib.auth.models import AbstractUser, Group
+from django.core.cache import cache
 from django.db import models
 
 
@@ -119,4 +120,24 @@ class SystemSetting(models.Model):
     def get_solo(cls) -> "SystemSetting":
         """Retrieve or create the singleton settings row."""
         obj, _ = cls.objects.get_or_create(pk=1)
+        cache.set("srms_system_setting", obj, timeout=300)
         return obj
+
+    @classmethod
+    def get_cached(cls):
+        """Return cached SystemSetting instance without redundant DB hits per request."""
+        cached = cache.get("srms_system_setting")
+        if cached is False:
+            return None
+        if cached is None:
+            cached = cls.objects.first()
+            cache.set("srms_system_setting", cached if cached is not None else False, timeout=300)
+        return cached
+
+    def save(self, *args, **kwargs):
+        super().save(*args, **kwargs)
+        cache.set("srms_system_setting", self, timeout=300)
+
+    def delete(self, *args, **kwargs):
+        cache.delete("srms_system_setting")
+        return super().delete(*args, **kwargs)

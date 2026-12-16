@@ -125,6 +125,15 @@ class StudentsAndAttendanceTests(TestCase):
         self.assertEqual(dup_resp.status_code, 200)
         self.assertEqual(Student.objects.count(), 1)
 
+        # Student list displays Remove instead of Archive and removes student cleanly
+        list_resp = self.client.get(reverse("students:list"))
+        self.assertContains(list_resp, ">Remove</button>")
+        self.assertNotContains(list_resp, ">Archive</button>")
+        del_resp = self.client.post(reverse("students:delete", args=[student.pk]))
+        self.assertRedirects(del_resp, reverse("students:list"))
+        student.refresh_from_db()
+        self.assertTrue(student.is_deleted)
+
     def test_semester_promotion_and_graduation(self):
         student = Student.objects.create(
             student_id="STU2025999",

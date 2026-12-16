@@ -8,14 +8,10 @@ from apps.accounts.models import SystemSetting, User
 
 def srms_context(request):
     """Inject role flags, institution info, and permission shortcuts into templates."""
-    sys_settings = cache.get("srms_system_setting")
-    if sys_settings is None:
-        try:
-            sys_settings = SystemSetting.objects.first()
-            if sys_settings is not None:
-                cache.set("srms_system_setting", sys_settings, timeout=300)
-        except Exception:
-            sys_settings = None
+    try:
+        sys_settings = SystemSetting.get_cached()
+    except Exception:
+        sys_settings = None
 
     institution_name = (
         sys_settings.institution_name
@@ -41,6 +37,7 @@ def srms_context(request):
     is_hod = bool(is_auth and role == User.Role.DEPARTMENT_HEAD)
     is_faculty = bool(is_auth and role == User.Role.FACULTY)
     is_student = bool(is_auth and role == User.Role.STUDENT)
+    is_staff_or_admin = is_admin or is_faculty
 
     return {
         "institution_name": institution_name,
@@ -58,20 +55,20 @@ def srms_context(request):
             "can_manage_users": is_super,
             "can_view_audit": is_super,
             "can_manage_settings": is_admin,
-            "can_manage_departments": is_admin,
-            "can_manage_programmes": is_admin,
-            "can_manage_academics": is_admin,
-            "can_manage_subjects": is_admin or is_hod,
-            "can_manage_curriculum": is_admin or is_hod,
-            "can_manage_students": is_admin,
+            "can_manage_departments": is_staff_or_admin,
+            "can_manage_programmes": is_staff_or_admin,
+            "can_manage_academics": is_staff_or_admin,
+            "can_manage_subjects": is_staff_or_admin or is_hod,
+            "can_manage_curriculum": is_staff_or_admin or is_hod,
+            "can_manage_students": is_staff_or_admin,
             "can_view_students": is_admin or is_hod or is_faculty,
             "can_manage_faculty": is_admin,
-            "can_view_faculty": is_admin or is_hod,
-            "can_manage_enrollments": is_admin,
+            "can_view_faculty": is_staff_or_admin or is_hod,
+            "can_manage_enrollments": is_staff_or_admin,
             "can_mark_attendance": is_admin or is_hod or is_faculty,
-            "can_manage_exams": is_admin,
+            "can_manage_exams": is_staff_or_admin,
             "can_enter_marks": is_admin or is_hod or is_faculty,
-            "can_publish_results": is_admin,
+            "can_publish_results": is_staff_or_admin,
             "can_view_reports": is_admin or is_hod or is_faculty,
         },
     }
